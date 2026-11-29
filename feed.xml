@@ -6,7 +6,15 @@
 <atom:link href="https://game.iux.kr/feed.xml" rel="self" type="application/rss+xml"/>
 <description>설치·로그인 없이 브라우저에서 하는 무료 웹게임 모음, 민왕게임월드의 신규 게임과 업데이트 소식</description>
 <language>ko</language>
-<lastBuildDate>Sat, 28 Nov 2026 12:00:00 +0900</lastBuildDate>
+<lastBuildDate>Sun, 29 Nov 2026 20:30:00 +0900</lastBuildDate>
+<item>
+<title>진격의 거인 · 토벌전 3부 공개 — 천지전(완결편)</title>
+<link>https://game.iux.kr/games/titan3.html</link>
+<guid isPermaLink="false">https://game.iux.kr/games/titan3.html#29Nov2026</guid>
+<pubDate>Sun, 29 Nov 2026 20:30:00 +0900</pubDate>
+<description><![CDATA[<p><img src="https://game.iux.kr/thumbs/titan3.webp" alt="3부 천지전"></p><p>거인 토벌전 시리즈 완결편. 살타 요새, 시조의 등뼈, 기나긴 꿈, 그 언덕의 나무까지 9개 챕터와 엔딩 뒤 이야기까지 플레이할 수 있어요. 110m 시조의 거인 보스와 폭약 설치 임무가 새로 들어갔고, 1부·2부의 장비 강화가 그대로 이어져요. 설치·로그인 없이 브라우저에서 바로, 피 표현 없이.</p>]]></description>
+<enclosure url="https://game.iux.kr/thumbs/titan3.webp" type="image/webp" length="9574"/>
+</item>
 <item>
 <title>거인 토벌전 2부 스토리 개편 — 3부 「천지전」 예고</title>
 <link>https://game.iux.kr/games/titan2.html</link>
