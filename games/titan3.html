@@ -28196,6 +28196,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       k,
       H,
       kind,
+      vn: vname,
       mats: [skin, joint, napeMat, dark, white],
       meshes: [],
       legs: [],
@@ -28366,7 +28367,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   function damageTitan(t, dmg, speed, bySpear) {
     if (t.dead) return;
     if (EGG.gold > 0) dmg *= 1.5;
-    if (DIFF.hard) dmg *= 0.75;
+    if (DIFF.hard) dmg *= 0.7;
+    else if (!DIFF.easy) dmg *= 0.85;
     if (t.armor || t.boss || t.kind === "colossal" || t.kind === "thrower" || t.kind === "runner") dmg *= 0.55;
     if (t.armor && !bySpear && t.stun <= 0) {
       dmg *= 0.25;
@@ -28382,13 +28384,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     t.nape.getWorldPosition(tmpV);
     dmgPop(Math.round(dmg * 12 + rand(0, 9)), tmpV, dmg >= 150);
     if (!bySpear || speed >= 25) {
-      hitStop = Math.max(hitStop, bySpear ? 0.03 : 0.075);
-      hitZoom(bySpear ? 1.02 : 1.045);
+      hitStop = Math.max(hitStop, bySpear ? 0.04 : 0.105);
+      hitZoom(bySpear ? 1.025 : 1.06);
+      sfx("impact", bySpear ? 0.6 : 1);
+      buzz(35);
+      hitFlash(0.18);
       shockRing(tmpV, bySpear ? 0.6 : 1);
       
       
-      shake = Math.max(shake, bySpear ? 0.55 : 0.85);
-      camera.fov -= bySpear ? 3.5 : 8;
+      shake = Math.max(shake, bySpear ? 0.65 : 1.05);
+      camera.fov -= bySpear ? 4 : 10;
       slashFx();
       for (let i = 0; i < 6; i++) puff(tmpV, 0.6 * Math.min(t.s, 2), 0.3, 7, 16770682, 0.95, 1);
     }
@@ -28441,9 +28446,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     for (let i = 0; i < 2; i++) drop(tmpV);
     msg((t.kind === "colossal" ? "\uCD08\uB300\uD615 \uAC70\uC778 \uD1A0\uBC8C!" : t.kind === "abnormal" ? "\uAE30\uD589\uC885 \uD1A0\uBC8C!" : t.kind === "runner" ? "\uC9C8\uC8FC \uAC70\uC778 \uD1A0\uBC8C!" : t.kind === "thrower" ? "\uD22C\uCC99 \uAC70\uC778 \uD1A0\uBC8C!" : "\uD1A0\uBC8C!") + ` +${pts}`, 1.4, "#ffd28a");
     sfx("kill");
-    camera.fov -= 6;
-    hitStop = 0.18;
-    hitZoom(1.07);
+    sfx("boomkill");
+    hitFlash(0.5);
+    camera.fov -= 9;
+    hitStop = 0.26;
+    hitZoom(1.1);
     shockRing(tmpV, 2.2);
     shockRing(tmpV, 1.3);
     shake = Math.max(shake, 1.3);
@@ -29122,9 +29129,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     return hero2;
   }
   var ray = new Raycaster();
+  var WN = 18, WIRE = { kick: 0 };
   var hook = { state: "off", tipPos: new Vector3(), obj: null, titan: null, local: new Vector3(), len: 0, missDir: new Vector3(), missT: 0, lines: [], tip: null };
   for (let i = 0; i < 2; i++) {
-    const line = new Line(new BufferGeometry().setFromPoints([new Vector3(), new Vector3()]), new LineBasicMaterial({ color: 1973790 }));
+    const line = new Line(new BufferGeometry().setFromPoints(Array.from({ length: WN + 1 }, () => new Vector3())), new LineBasicMaterial({ color: 1973790 }));
     line.frustumCulled = false;
     line.visible = false;
     scene.add(line);
@@ -29343,8 +29351,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       msg("거인의 몸이 깎여 나간다!", 0.8, "#ff7a6a");
       return;
     }
-    if (DIFF.easy) dmg *= 0.55;
-    else if (DIFF.hard) dmg *= 1.4;
+    if (DIFF.easy) dmg *= 0.75;
+    else if (DIFF.hard) dmg *= 1.7;
+    else dmg *= 1.25;
     if (HORSE.on && HORSE.g) {
       HORSE.hp -= dmg * 1.1;
       dmg *= 0.35;
@@ -29411,11 +29420,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       if (t.dead || t.kind === "ally") continue;
       const s2 = t.s;
       t.nape.getWorldPosition(tmpV);
-      if (tmpV.distanceTo(P.pos) < (DIFF.easy ? 5.2 : 3.6) + 1.3 * s2) {
+      if (tmpV.distanceTo(P.pos) < (DIFF.easy ? 4.4 : DIFF.hard ? 2.9 : 3.2) + 1.3 * s2) {
         const fx = Math.sin(t.yaw), fz = Math.cos(t.yaw), hx = P.pos.x - tmpV.x, hz = P.pos.z - tmpV.z, hl = Math.hypot(hx, hz) || 1;
         if ((fx * hx + fz * hz) / hl < 0.35 || P.pos.y > tmpV.y + 1.5 * s2) {
           hit = true;
-          damageTitan(t, clamp2(speed * 3.6 * 1.4 * (DIFF.easy ? 1.35 : 1), DIFF.easy ? 60 : 20, DIFF.easy ? 230 : 170) * DMG() * (crit ? 1.5 : 1) * (1 + Math.min(COMBO.n, 5) * 0.08) * (CORPS.drive > 0 ? 1.8 : 1) * (t.nhp >= t.nhpMax && !t.boss ? 1.6 : 1) * (RIDE.t === t ? 1.4 : 1), RIDE.t === t ? Math.max(speed, 26) : speed);
+          damageTitan(t, clamp2(speed * 3.6 * 1.4 * (DIFF.easy ? 1.15 : 1), DIFF.easy ? 40 : 15, DIFF.easy ? 210 : 170) * DMG() * (crit ? 1.5 : 1) * (1 + Math.min(COMBO.n, 5) * 0.08) * (CORPS.drive > 0 ? 1.8 : 1) * (t.nhp >= t.nhpMax && !t.boss ? 1.6 : 1) * (RIDE.t === t ? 1.4 : 1), RIDE.t === t ? Math.max(speed, 26) : speed);
           if (CORPS.drive > 0) {
             CORPS.drive = 0;
             stamp("훅 드라이브!");
@@ -29688,6 +29697,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       if (P.pos.x < b.minX - PR || P.pos.x > b.maxX + PR || P.pos.z < b.minZ - PR || P.pos.z > b.maxZ + PR || feet() >= b.maxY) continue;
       const pL = P.pos.x - (b.minX - PR), pR = b.maxX + PR - P.pos.x, pB = P.pos.z - (b.minZ - PR), pF = b.maxZ + PR - P.pos.z, pT = b.maxY - feet();
       const m = Math.min(pL, pR, pB, pF, pT);
+      if (m !== pT && pT < (FLEE.on ? 1.3 : 4.5) && (hook.state === "att" || boosting || mv.lengthSq() > 0.2)) {
+        P.pos.y = b.maxY + HH + 0.05;
+        if (P.vel.y < 3) P.vel.y = 3;
+        P.grounded = true;
+        continue;
+      }
       if (m === pT) {
         P.pos.y = b.maxY + HH;
         if (P.vel.y < 0) P.vel.y = 0;
@@ -29758,7 +29773,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       show(false);
       return;
     }
-    if (hook.titan && hook.titan.dead || hook.obj && !hook.obj.visible && hook.state !== "miss") {
+    if (hook.titan && hook.titan.dead || hook.obj && !hook.obj.visible && !hook.titan && hook.state !== "miss") {
       hook.state = "off";
       show(false);
       return;
@@ -29782,7 +29797,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
             P.vel.addScaledVector(tmpV2, 16);
           }
           REEL.kick = 1;
-          shake = Math.max(shake, 0.18);
+          WIRE.kick = 1;
+          tmpV2.copy(aW).sub(P.pos).normalize();
+          P.vel.addScaledVector(tmpV2, 5);
+          sfx("anchor");
+          shake = Math.max(shake, 0.28);
           hook.len = P.pos.distanceTo(aW);
           hook.tipPos.copy(aW);
           sfx("clank");
@@ -29801,8 +29820,26 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         const dd = Math.hypot(hook.tipPos.x - P.pos.x, hook.tipPos.z - P.pos.z) || 1, sp = clamp2(hook.tipPos.distanceTo(P.pos) * 0.03, 0.15, 2.2) * s2;
         pa.setXYZ(1, hook.tipPos.x + (hook.tipPos.z - P.pos.z) / dd * sp, hook.tipPos.y, hook.tipPos.z - (hook.tipPos.x - P.pos.x) / dd * sp);
       }
+      {
+        const x0 = pa.getX(0), y0 = pa.getY(0), z0 = pa.getZ(0), x1 = pa.getX(1), y1 = pa.getY(1), z1 = pa.getZ(1), L = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
+        const fly = hook.state === "fly" || hook.state === "miss", spd = P.vel.length();
+        const slack = fly ? 0 : clamp2(L * 0.05 * (1 - clamp2(spd / 45, 0, 1)) * (boosting ? 0.2 : 1), 0, 3.5);
+        for (let j = WN; j >= 0; j--) {
+          const u = j / WN, b = 4 * u * (1 - u);
+          let ox = 0, oy = -slack * b, oz = 0;
+          if (fly) {
+            const am = (1 - u) * Math.min(1, L / 8);
+            oy += Math.sin(u * 14 - time * 38 + i * 2) * 0.4 * am;
+            ox += Math.cos(u * 11 - time * 31 + i * 3) * 0.28 * am;
+            oz += Math.sin(u * 9 - time * 27 + i) * 0.2 * am;
+          }
+          if (WIRE.kick > 0) oy += Math.sin(u * Math.PI * 4 - time * 45) * WIRE.kick * 0.7 * b;
+          pa.setXYZ(j, x0 + (x1 - x0) * u + ox, y0 + (y1 - y0) * u + oy, z0 + (z1 - z0) * u + oz);
+        }
+      }
       pa.needsUpdate = true;
     }
+    WIRE.kick = Math.max(0, WIRE.kick - dt * 2.5);
     show(true);
     hook.tip.position.copy(hook.tipPos);
     hook.tip.lookAt(P.pos);
@@ -30417,7 +30454,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     }
     if (FLEE.T <= 0) return void fail("피난선이 떠났다", "제시간에 안쪽 성문에 닿지 못했다. 거인을 피해 돌아서 달려 보자.");
     FLEE.cd -= dt;
-    const alive = titans.filter((t) => !t.dead && !t.removed).length, want = DIFF.easy ? 6 : DIFF.hard ? 11 : 8;
+    const alive = titans.filter((t) => !t.dead && !t.removed).length, want = DIFF.easy ? 7 : DIFF.hard ? 13 : 10;
     if (FLEE.cd <= 0 && alive < want) {
       FLEE.cd = 1.2;
       const t = spawnCity("normal");
@@ -30455,7 +30492,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     }
     C0.cd -= dt;
     const need = C0_N - C0.norm, alive = titans.filter((t) => !t.dead && !t.removed && t.kind === "normal").length;
-    if (C0.cd <= 0 && alive < Math.min(DIFF.easy ? 5 : 8, need)) {
+    if (C0.cd <= 0 && alive < Math.min(DIFF.easy ? 6 : 10, need)) {
       C0.cd = 1.6;
       const t = spawnCity("normal");
       if (t && Math.random() < 0.6) t.g.position.set(rand(-9, 9), 0, rand(-166, -150));
@@ -30540,7 +30577,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       P.pitch = 0;
       s3 = { wave: 0, total: 30, spawned: 0, breakT: 4, fort: 100, active: false, k0: kills };
     }
-    const others = Object.keys(CHARS).filter((k) => k !== HEROKEY && k !== "eren");
+    const others = Object.keys(CHARS).filter((k) => !(k === "sasha" && (PART === 3 || PART === 2 && chapter >= 4)) && k !== HEROKEY && k !== "eren");
     const NAMES = others.map((k) => CHARS[k]);
     SCOUT_KEYS = others;
     endShift(true);
@@ -30576,8 +30613,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     CORPS.cmdCd = 6;
     CORPS.drive = 0;
     CORPS.got = 0;
-    ITEM.heal = DIFF.easy ? 5 : DIFF.hard ? 2 : 3;
-    ITEM.fire = DIFF.easy ? 4 : DIFF.hard ? 2 : 3;
+    ITEM.heal = DIFF.easy ? 3 : DIFF.hard ? 1 : 2;
+    ITEM.fire = DIFF.easy ? 3 : DIFF.hard ? 1 : 2;
     ITEM.kit = 2;
     ITEM.t = 0;
     burns.length = 0;
@@ -30600,11 +30637,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     t.speed = (kind === "runner" ? 12 : ab ? rand(8, 10) : rand(2.8, 3.8)) * Math.sqrt(t.s);
     t.rushCd = rand(4, 10) * CH[chapter].rush;
     if (DIFF.easy) {
-      t.speed *= 0.82;
-      t.rushCd *= 1.6;
+      t.speed *= 0.92;
+      t.rushCd *= 1.25;
     } else if (DIFF.hard) {
-      t.speed *= 1.2;
-      t.rushCd *= 0.6;
+      t.speed *= 1.3;
+      t.rushCd *= 0.5;
+    } else {
+      t.speed *= 1.08;
+      t.rushCd *= 0.85;
     }
     if (kind === "normal" && chapter > FALL) t.nhpMax = t.nhp = 180;
     return t;
@@ -31140,6 +31180,92 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       tmpV2.set(0, EPI_Y + 0.6 + T * 0.6, 0);
     } }
   ];
+  var HANGE = { done: false };
+  function hangeSet() {
+    epiSky([[0, "#2b1610"], [0.42, "#7a3a20"], [0.5, "#d98a4c"], [0.56, "#7a5440"], [1, "#3a2a20"]], null);
+    epiAdd(new Mesh(new PlaneGeometry(130, 130), epiMat(6044204, true)), 0, -0.9, 0).rotation.x = -Math.PI / 2;
+    const ts = [];
+    for (let i = 0; i < 16; i++) {
+      const t = makeTitan(rand(7, 12), "normal");
+      epiAdd(t.g, -36 + (i % 8) * 10 + rand(-2, 2), -0.9, -48 + Math.floor(i / 8) * 12 + rand(-3, 3));
+      t.g.rotation.y = rand(-0.25, 0.25);
+      t.fallT = -1;
+      ts.push(t);
+    }
+    const st = epiAdd(new Mesh(new SphereGeometry(0.5, 8, 6), new MeshBasicMaterial({ color: 16775360, fog: false })), -50, 18, -30);
+    const order = ts.slice().sort((a, b) => a.g.position.x - b.g.position.x);
+    return { ts, st, order, sp: [], n: 0, next: 4.6, miss: false, cap: 0 };
+  }
+  function hangeSpear(S, t, back) {
+    const m = epiAdd(new Mesh(new CylinderGeometry(0.12, 0.12, 1.4, 5), new MeshBasicMaterial({ color: 3355443 })), S.st.position.x, S.st.position.y - EPI_Y, S.st.position.z);
+    const to = back ? new Vector3(S.st.position.x + 14, EPI_Y + 2, S.st.position.z + 22) : t.head.getWorldPosition(new Vector3());
+    S.sp.push({ m, a: S.st.position.clone(), b: to, k: 0, t, back });
+    sfx("hook", 0.7);
+  }
+  var EPI_HANGE = [{ cap: "기나긴 꿈의 시작. 등뼈 아래로 무지성 거인들이 새카맣게 몰려든다.", dur: 17, setup: hangeSet, update(T, dt, S) {
+    const capAt = [[4, "한지: 좋아, 새로 개량한 뇌창 차례야! 다들 비행정에서 떨어지지 마!"], [8.4, "한지: …어? 이건 왜 뒤로 날아가?! 개량을 덜 했나…!"], [11.6, "한지: 하하… 그래도 길은 열렸지? 다녀와, 다들!"], [15, "잘못 날아간 뇌창의 연기 속에서, 작은 빛줄기 하나가 다시는 보이지 않았다."]];
+    for (let i = S.cap; i < capAt.length; i++) if (T >= capAt[i][0]) {
+      S.cap = i + 1;
+      $("msg").textContent = capAt[i][1];
+      $("msg").style.opacity = 1;
+      msgTimer = 5;
+    }
+    for (const t of S.ts) {
+      t.mixer.update(dt);
+      if (t.fallT < 0) t.g.position.z += 2.2 * dt;
+      else {
+        const k = Math.min(1, (T - t.fallT) * 0.8);
+        t.g.rotation.x = k * 1.45;
+        t.g.position.y = EPI_Y - 0.9 - k * 0.6;
+        if (Math.random() < dt * 8) puff(tmpV.set(t.g.position.x + rand(-2, 2), EPI_Y + rand(0, 4), t.g.position.z + rand(-2, 2)), 3, 1.5, 3, 16777215, 0.6, 1.2);
+      }
+    }
+    if (T > 3.6 && T < 15) {
+      const k = (T - 3.6) / 11.4;
+      S.st.position.set(-50 + k * 100, EPI_Y + 16 + Math.sin(T * 3) * 5, -36 + Math.sin(T * 1.7) * 6);
+      if (Math.random() < dt * 30) puff(S.st.position, 0.9, 0.4, 0.3, 16776400, 0.8, 0.5);
+    }
+    S.st.visible = T > 3.6 && T < 15;
+    if (T > S.next && T < 13 && S.n < S.order.length) {
+      S.next = T + 0.5;
+      if (!S.miss && T > 8.2) {
+        S.miss = true;
+        hangeSpear(S, null, true);
+      } else hangeSpear(S, S.order[S.n++], false);
+    }
+    for (let i = S.sp.length - 1; i >= 0; i--) {
+      const p = S.sp[i];
+      p.k += dt * 2.2;
+      p.m.position.lerpVectors(p.a, p.b, Math.min(1, p.k));
+      p.m.lookAt(p.b);
+      p.m.rotateX(Math.PI / 2);
+      if (p.k >= 1) {
+        scene.remove(p.m);
+        S.sp.splice(i, 1);
+        for (let j = 0; j < 10; j++) puff(tmpV.copy(p.b).add(new Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2))), rand(2, 4), 1.2, 2, j % 2 ? 16755280 : 16777215, 0.9, 1);
+        sfx("boomkill", p.back ? 1 : 0.7);
+        if (p.back) S.shk = 1;
+        else if (p.t) p.t.fallT = T;
+      }
+    }
+    if (T > 12.6) for (const t of S.ts) if (t.fallT < 0) t.fallT = T + rand(0, 1.2);
+    S.shk = Math.max(0, (S.shk || 0) - dt * 1.5);
+    const j = S.shk * 0.8;
+    if (T < 4) {
+      camera.position.set(0, EPI_Y + 14 - T * 1.5, 28 - T);
+      tmpV2.set(0, EPI_Y + 6, -40);
+      camera.fov = 52;
+    } else if (T < 12) {
+      const k = (T - 4) / 8;
+      camera.position.set(-30 + k * 60 + rand(-j, j), EPI_Y + 9 + rand(-j, j), -5);
+      tmpV2.set(S.st.position.x, EPI_Y + 8, -40);
+      camera.fov = 58;
+    } else {
+      camera.position.set(0, EPI_Y + 5 + (T - 12) * 0.8, 20);
+      tmpV2.set(0, EPI_Y + 5, -38);
+      camera.fov = 50;
+    }
+  } }];
   function finBlast(p) {
     if (FIN.ph !== 3 || !FIN.E) return;
     if (finHead(tmpV2).distanceTo(p) < FIN.E.H * 0.16) finTeeth();
@@ -31742,6 +31868,105 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   }
   var COMBO = { n: 0, t: 0 }, arcs = [];
   var arcGeo = new RingGeometry(1.5, 2.5, 20, 1, 0, Math.PI * 1.15);
+  var FEAR = { v: 0, beat: 0, el: null, tCd: 4 };
+  var TAUNT = {
+    beast: ["짐승 거인", "제 발로 사냥터에 들어왔군. 돌이 비처럼 쏟아질 거다.", { levi: "…말 많은 원숭이로군. 목덜미 씻고 기다려라.", scout: "돌이 몇 개든 상관없어. 네 목덜미까지 간다.", hero: "멀리 있으면 돌을 못 피해. 건물 뒤로 붙어서 다가가자!", eren: "내려와! 거기서 내려다보는 것도 오늘로 끝이야!", sasha: "사냥이라면 저도 자신 있거든요! 누가 사냥감인지 보여 드리죠!", annie: "…시끄러워. 빨리 끝내자.", reiner: "…여기서 너와 마주칠 줄은 몰랐다.", d: "숨을 곳부터 찾자. 그리고 단숨에 다가간다!" }],
+    armor: ["갑옷 거인", "그 칼날로는 흠집 하나 못 낸다.", { levi: "단단한 놈일수록 무릎부터 꺾이는 법이다.", scout: "갑옷이 없는 곳이 있어. 무릎 뒤, 그리고 목덜미.", hero: "전부 단단한 건 아니야. 관절을 노리면 돼!", eren: "단단하든 말든 상관없어. 끝까지 쫓아간다!", sasha: "으… 딱딱해 보여요. 그래도 관절은 부드럽겠죠?", annie: "…갑옷을 믿는 녀석은 발밑이 약해.", reiner: "…그 모습, 거울을 보는 것 같군.", d: "칼이 튕긴다면, 다리부터 무너뜨리자!" }],
+    colossal: ["초대형 거인", "…작은 것들이 감히 올려다보는구나.", { levi: "덩치만 큰 놈은 질색이다. 기어올라가서 끝낸다.", scout: "다리에 붙어서 올라가자. 목덜미는 저 위야.", hero: "증기가 뿜어지기 전에 올라가야 해. 다리 옆에서 C로 몸에 붙자!", eren: "아무리 커도 목덜미는 하나야!", sasha: "저, 저건 산이잖아요?! …그래도 올라가 볼게요!", annie: "…크기만으로는 이길 수 없어.", reiner: "…저 증기 속으로 다시 들어가게 될 줄이야.", d: "다리 옆에서 C를 눌러 몸에 붙고, 기어오르자!" }],
+    female: ["여성형 거인", "…도망쳐도 소용없어.", { levi: "쫓아오는 쪽이 사냥꾼이라고 착각하지 마라.", scout: "이번엔 놓치지 않아.", hero: "손으로 목덜미를 가린다면, 팔부터 노리자!", eren: "기다려! 이번엔 내가 쫓는 쪽이야!", sasha: "숲이라면 저도 고향이나 마찬가지예요!", annie: "…나와 똑같은 모습이라니. 기분 나빠.", reiner: "…그 싸움 방식, 잘 알고 있다.", d: "빠르다… 눈을 노려서 멈추자!" }],
+    jaw: ["턱 거인", "피해 봐. 이 턱이 너보다 빠르니까!", { levi: "시끄럽게 짖는 놈은 이빨부터 뽑아 주지.", d: "빠른 만큼 멈추면 끝이야. 눈부터 노린다!" }],
+    hammer: ["전퇴 거인", "어디서든 창이 솟는다. 서 있는 땅부터 조심해라.", { levi: "숨어서 조종하는 놈이 있다. 본체를 찾아라.", d: "본체는 따로 있어. 결정 속을 찾아내자!" }],
+    boss: ["시조의 거인", "여기까지 온 이유는 안다. 그래도 나는 멈추지 않는다.", { levi: "약속은 지킨다. 여기서 끝내자.", scout: "…돌아와. 같이 집에 가자.", hero: "말로 안 되면, 힘으로라도 멈출게.", d: "그럼 우리가 멈출게. 다 같이 살아서 돌아가는 거야!" }]
+  };
+  function tauntKey(t) {
+    if (t.boss) return "boss";
+    const n = t.ename || "";
+    if (/전퇴/.test(n)) return "hammer";
+    if (/턱/.test(n)) return "jaw";
+    if (t.armor) return "armor";
+    if (t.kind === "thrower") return "beast";
+    if (t.kind === "colossal" || t.H >= 40) return "colossal";
+    if (t.vn === "ftitan") return "female";
+    return null;
+  }
+  function p70Tick(dt) {
+    if (!FEAR.el) {
+      FEAR.el = document.createElement("div");
+      FEAR.el.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(70,0,0,.55) 78%,rgba(20,0,0,.9))";
+      document.body.appendChild(FEAR.el);
+    }
+    if (!running || paused || stage !== 1 || ended) {
+      FEAR.el.style.opacity = 0;
+      return;
+    }
+    let f = 0;
+    FEAR.tCd -= dt;
+    for (const t of titans) {
+      if (t.dead || t.removed || t.kind === "ally" || t.dummy) continue;
+      const d = Math.hypot(t.g.position.x - P.pos.x, t.g.position.z - P.pos.z), ff = clamp2(1 - d / (Math.min(t.H, 30) * 1.6 + 10), 0, 1);
+      if (ff > f) f = ff;
+      if (ff > 0.6 && !t.stared && !t.boss && t.H < 40) {
+        t.stared = true;
+        sfx("stare");
+        shake = Math.max(shake, 0.7);
+        camera.fov -= 6;
+        if (t.kind === "abnormal") t.rushCd = Math.min(t.rushCd, 0.4);
+      }
+      if (!t.taunted && FEAR.tCd <= 0 && !DLG.on && d < Math.max(110, t.H * 2.5)) {
+        const k = tauntKey(t);
+        if (k) {
+          t.taunted = true;
+          FEAR.tCd = 12;
+          const T = TAUNT[k], rp = PART !== 4 && T[2][HEROKEY] || T[2].d;
+          sfx("roar", 0.8);
+          shake = Math.max(shake, 1);
+          bark(t.ename || T[0], T[1]);
+          if (k === "beast" && PART !== 4) {
+            // 짐승 거인은 리바이와 에렌이 함께 맞선다
+            if (HEROKEY !== "eren" && SHIFT_FORM.eren) setTimeout(() => {
+              if (!running || ended || stage !== 1) return;
+              const a = P.yaw + 2.4, s = { pos: new Vector3(P.pos.x + Math.sin(a) * 22, 0, P.pos.z + Math.cos(a) * 22), vel: new Vector3(), visible: false, line: { visible: false }, name: "에렌" };
+              allyShiftStart(s, "eren");
+              const e = allyT[allyT.length - 1];
+              if (e) e.T = 150, e.t.hp = Math.max(e.t.hp || 0, 260);
+            }, 1500);
+            setTimeout(() => {
+              if (running && !ended && !DLG.on) bark(HEROKEY === "levi" ? "@" : "리바이", "에렌, 놈의 팔부터 붙잡아라. 목덜미는 내가 가져간다.");
+            }, 2900);
+            setTimeout(() => {
+              if (running && !ended && !DLG.on) bark(HEROKEY === "eren" ? "@" : "에렌", HEROKEY === "eren" ? "네, 병장님! 거인이 돼서 길을 열게요!" : "네, 병장님! 이번엔 같이 끝내요!");
+            }, 5800);
+          } else setTimeout(() => {
+            if (running && !ended && !DLG.on) bark("@", rp);
+          }, 2800);
+        }
+      }
+    }
+    FEAR.v = lerp2(FEAR.v, f, Math.min(1, dt * 3));
+    FEAR.el.style.opacity = (FEAR.v * 0.75).toFixed(3);
+    FEAR.beat -= dt;
+    if (FEAR.v > 0.3 && FEAR.beat <= 0) {
+      FEAR.beat = 1.05 - FEAR.v * 0.55;
+      sfx("heart", FEAR.v);
+    }
+  }
+  var hitFlashEl = null;
+  function hitFlash(a) {
+    try {
+      if (!hitFlashEl) {
+        hitFlashEl = document.createElement("div");
+        hitFlashEl.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(circle,rgba(255,255,255,.9),rgba(255,240,210,.35) 60%,rgba(255,255,255,0));opacity:0;transition:opacity .22s ease-out";
+        document.body.appendChild(hitFlashEl);
+      }
+      hitFlashEl.style.transition = "none";
+      hitFlashEl.style.opacity = a;
+      requestAnimationFrame(() => {
+        hitFlashEl.style.transition = "opacity .25s ease-out";
+        hitFlashEl.style.opacity = 0;
+      });
+    } catch (e) {
+    }
+  }
   function buzz(ms) {
     try {
       if (navigator.vibrate) navigator.vibrate(ms);
@@ -32249,6 +32474,68 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     }
   }
   var RIDE = { t: null, T: 0, cd: 0, warned: false };
+  // 초대형 거인 기어오르기: 몸에 붙어 위로 올라가 목덜미 위에 선다
+  var CLIMB = { t: null, a: 0, h: 0, st: 0, warn: false };
+  function climbStart(t) {
+    CLIMB.t = t;
+    CLIMB.a = Math.atan2(P.pos.x - t.g.position.x, P.pos.z - t.g.position.z);
+    CLIMB.h = clamp2(P.pos.y, 2, t.H * 0.8);
+    CLIMB.st = 0;
+    CLIMB.warn = false;
+    hook.state = "off";
+    input.wire = false;
+    sfx("anchor");
+    shake = Math.max(shake, 0.5);
+    msg("초대형 거인에 매달렸다! 앞으로 기어오르기 · 옆으로 돌기 · 꼭대기에 닿으면 목덜미 위로 · Space 뛰어내리기", 3, "#9fe8ff");
+  }
+  function climbEnd(jump) {
+    const t = CLIMB.t;
+    CLIMB.t = null;
+    RIDE.cd = 1;
+    if (jump && t) P.vel.set(Math.sin(CLIMB.a) * 14, 9, Math.cos(CLIMB.a) * 14);
+  }
+  function climbTick(dt) {
+    const t = CLIMB.t;
+    if (!t) return;
+    if (t.dead || t.removed || ended || stage !== 1 || shift.on || P.held) return void climbEnd(0);
+    if (keys.Space || input.gas || hook.state !== "off") return void climbEnd(1);
+    moveVec(mv, P.yaw);
+    const ox = Math.sin(CLIMB.a), oz = Math.cos(CLIMB.a), up = -(mv.x * ox + mv.z * oz), side = mv.x * oz - mv.z * ox, moving = Math.abs(up) + Math.abs(side) > 0.15;
+    CLIMB.h = clamp2(CLIMB.h + up * 10 * dt, 1.5, t.H);
+    const r = t.H * 0.13 + 1.2;
+    CLIMB.a += side * 7 * dt / r;
+    P.pos.set(t.g.position.x + Math.sin(CLIMB.a) * r, CLIMB.h, t.g.position.z + Math.cos(CLIMB.a) * r);
+    P.vel.set(0, 0, 0);
+    P.grounded = true;
+    t.grabT = -1;
+    CLIMB.st += dt;
+    if (!CLIMB.warn && CLIMB.st > 6) {
+      CLIMB.warn = true;
+      shake = Math.max(shake, 0.5);
+      msg("뜨거운 증기가 올라온다! 움직이지 말고 꽉 붙잡아라", 1.6, "#ffb070");
+    }
+    if (CLIMB.st > 7.6) {
+      CLIMB.st = 0;
+      CLIMB.warn = false;
+      for (let i = 0; i < 14; i++) puff(tmpV.set(P.pos.x + rand(-4, 4), P.pos.y + rand(-6, 6), P.pos.z + rand(-4, 4)), rand(3, 6), 2, 4, 16777215, 0.8, 1);
+      sfx("steam", 0.6);
+      if (moving) {
+        climbEnd(1);
+        P.lastHurt = -99;
+        hurtPlayer(12, t.g.position, "증기에 밀려 떨어졌다! 증기가 올 땐 가만히 버텨라");
+        return;
+      }
+      msg("버텼다! 계속 올라가라", 1, "#8dff9a");
+    }
+    if (CLIMB.h >= t.H * 0.86) {
+      CLIMB.t = null;
+      RIDE.t = t;
+      RIDE.T = 0;
+      RIDE.warned = false;
+      sfx("swap");
+      msg("목덜미 위에 섰다! 좌클릭으로 베어라 · Space로 뛰어내리기", 2.2, "#9fe8ff");
+    }
+  }
   function rideEnd(vx, vy, vz) {
     RIDE.t = null;
     RIDE.cd = 1.5;
@@ -32256,6 +32543,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   }
   function tryRide() {
     if (!running || paused || ended || stage !== 1 || shift.on || P.held) return;
+    if (CLIMB.t) return void climbEnd(1);
+    if (!RIDE.t) {
+      const ct = titans.find((t) => !t.dead && !t.removed && t.kind !== "ally" && t.H >= 40 && Math.hypot(t.g.position.x - P.pos.x, t.g.position.z - P.pos.z) < t.H * 0.17 + 9 && P.pos.y < t.H * 0.8);
+      if (ct) return void climbStart(ct);
+    }
     if (RIDE.t) return void rideEnd(-Math.sin(RIDE.t.yaw) * 10, 15, -Math.cos(RIDE.t.yaw) * 10);
     if (RIDE.cd > 0) return;
     let best = null, bd = 1e9;
@@ -32282,6 +32574,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     }
   }
   function rideTick(dt) {
+    climbTick(dt);
     RIDE.cd -= dt;
     const t = RIDE.t;
     if (!t) return;
@@ -32748,7 +33041,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       STORY.g = true;
       bark("&", "가스가 얼마 안 남았어! 초록 빛기둥 보급소로 가!");
     }
-    if (DIFF.easy && !ended && P.hp > 0 && P.hp < 100 && time - P.lastHurt > 4) P.hp = Math.min(100, P.hp + 5 * dt);
+    if (DIFF.easy && !ended && P.hp > 0 && P.hp < 100 && time - P.lastHurt > 4) P.hp = Math.min(100, P.hp + 3 * dt);
     ITEM.t -= dt;
     if (ITEM.t > 0) return;
     ITEM.t = 1;
@@ -32897,6 +33190,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   var noiseBuf;
   var gasGain;
   var windGain;
+  var gasLow, reelO, reelG, gasWas = false;
   function initAudio() {
     if (AC) return;
     AC = new (window.AudioContext || window.webkitAudioContext)();
@@ -32921,6 +33215,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     };
     gasGain = loop2(1800, 0.8);
     windGain = loop2(420, 0.6);
+    gasLow = loop2(380, 0.9);
+    reelO = AC.createOscillator();
+    reelO.type = "sawtooth";
+    reelO.frequency.value = 200;
+    const rf = AC.createBiquadFilter();
+    rf.type = "lowpass";
+    rf.frequency.value = 1400;
+    reelG = AC.createGain();
+    reelG.gain.value = 0;
+    reelO.connect(rf);
+    rf.connect(reelG);
+    reelG.connect(AC.destination);
+    reelO.start();
   }
   function nz(dur, type, f0, f1, vol) {
     const s2 = AC.createBufferSource();
@@ -32983,8 +33290,37 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
           tone("triangle", 2900, 1500, 0.3, 0.12, 0.05);
           break;
         case "hook":
-          nz(0.15, "highpass", 2500, 5e3, 0.25);
-          tone("square", 900, 300, 0.08, 0.05);
+          tone("square", 2600, 1700, 0.025, 0.16 * v);
+          nz(0.13, "bandpass", 3400, 700, 0.5 * v);
+          tone("sawtooth", 1500, 420, 0.3, 0.07 * v);
+          tone("triangle", 3200, 2950, 0.16, 0.045 * v, 0.02);
+          break;
+        case "heart":
+          tone("sine", 75, 42, 0.13, 0.55 * v);
+          tone("sine", 70, 40, 0.12, 0.4 * v, 0.2);
+          break;
+        case "stare":
+          tone("sawtooth", 110, 98, 1.1, 0.09 * v);
+          tone("sawtooth", 117, 104, 1.1, 0.08 * v);
+          nz(0.9, "lowpass", 700, 160, 0.3 * v);
+          tone("sine", 60, 32, 0.6, 0.5 * v);
+          break;
+        case "anchor":
+          nz(0.09, "lowpass", 1100, 120, 0.65 * v);
+          tone("sine", 200, 55, 0.12, 0.55 * v);
+          tone("square", 1700, 950, 0.035, 0.08 * v);
+          break;
+        case "burst":
+          nz(0.2, "highpass", 4200, 1400, 0.4 * v);
+          nz(0.24, "bandpass", 950, 260, 0.38 * v);
+          break;
+        case "impact":
+          tone("sine", 150, 45, 0.16, 0.7 * v);
+          nz(0.09, "bandpass", 2800, 550, 0.45 * v);
+          break;
+        case "boomkill":
+          tone("sine", 95, 30, 0.42, 0.8 * v);
+          nz(0.5, "lowpass", 700, 60, 0.5 * v);
           break;
         case "clank":
           tone("triangle", 1400, 700, 0.07, 0.12);
@@ -33293,7 +33629,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   SCRIPT.splice(4, 0, { pre: [["나레이션", "여성형 거인을 붙잡은 뒤, 갑옷 거인과 초대형 거인의 정체가 드러났다. 함께 훈련받은 동기, 라이너와 베르톨트였다."], ["나레이션", "월 마리아 탈환 작전. 조사병단은 밤을 달려 시간시나 구로 돌아왔다. 에렌의 집 지하실에 진실이 있다."], ["에르빈", "벽 뒤에 짐승 거인이 진을 쳤다. 놈이 던지는 돌을 피해 건물 뒤로 붙어라."], ["한지", "새 무기 뇌창이다! 갑옷 거인의 장갑도 이걸로는 뚫린다."], ["리바이", "짐승은 내가 벤다. 그렇게 약속했다."], ["아르민", "초대형 거인은 내가 시간을 끌게. 그 틈을 노려 줘."], ["@", "여기서 물러서면 돌아갈 곳이 없다. 전원 돌격!"]], post: [["나레이션", "많은 병사가 돌아오지 못했다. 살아남은 사람들은 무너진 집의 지하실 문을 열었다."], ["나레이션", "책 세 권과 사진 한 장. 벽 밖에서 인류는 멸망하지 않았고, 그 세계는 벽 안의 사람들을 악마라고 불렀다."], ["아르민", "바다야… 정말로 있었어."], ["에렌", "저 바다 건너의 적을 전부 쓰러뜨리면… 우리는 자유로워질 수 있을까?"]] });
   CH.forEach((c, i) => c.name = "CHAPTER " + (i + 1) + c.name.replace(/^CHAPTER \d+/, ""));
   CH.splice(4, 0, Object.assign({}, CH[3], { name: "CHAPTER 5 · 거인들의 충돌", desc: "정체를 드러낸 갑옷 거인을 거인의 힘으로 쓰러뜨려라", foe: "armor", story: '월 로제의 벽 위. 함께 훈련받은 동기 <b>라이너</b>가 스스로 정체를 밝혔다.<br>5년 전 벽을 부순 <b>갑옷 거인</b>. 칼날은 장갑에 튕겨 나간다. 거인에는 거인으로 맞선다.' }));
-  SCRIPT.splice(4, 0, { pre: [["나레이션", "스토헤스 전투 뒤, 월 로제 안쪽에 거인이 나타났다는 급보가 온다. 벽은 어디도 뚫리지 않았는데도."], ["나레이션", "우트가르드 성에서 밤을 넘긴 104기가 벽 위로 올라왔다. 그 자리에서 라이너가 입을 연다."], ["라이너", "…5년 전 벽을 부순 건 우리다. 내가 갑옷 거인이고, 베르톨트가 초대형 거인이야."], ["에렌", "…너 지쳤구나, 라이너. 그런 말을 할 리가 없잖아.", "eren"], ["미카사", "물러서! 저 둘, 진심이야!"], ["나레이션", "번개가 벽 위를 갈랐다. 갑옷 거인과 초대형 거인이 다시 모습을 드러낸다."], ["@", "배신자… 여기서 반드시 쓰러뜨린다!"]], post: [["나레이션", "갑옷 거인은 무릎을 꿇었지만, 벽 위에서 떨어진 초대형 거인의 열기가 모든 것을 삼켰다."], ["에르빈", "빼앗긴 동료를 되찾는다. 전 병력 추격하라. 심장을 바쳐라!"], ["나레이션", "추격전 끝에 동료는 돌아왔다. 그리고 벽 안의 왕이 가짜였다는 사실이 드러난다. 다음 목표는 월 마리아, 시간시나다."]] });
+  SCRIPT.splice(4, 0, { pre: [["나레이션", "스토헤스 전투 뒤, 월 로제 안쪽에 거인이 나타났다는 급보가 온다. 벽은 어디도 뚫리지 않았는데도."], ["나레이션", "우트가르드 성에서 밤을 넘긴 104기가 벽 위로 올라왔다. 그 자리에서 라이너가 입을 연다."], ["라이너", "…5년 전 벽을 부순 건 우리다. 내가 갑옷 거인이고, 베르톨트가 초대형 거인이야."], ["에렌", "…너 지쳤구나, 라이너. 그런 말을 할 리가 없잖아.", "eren"], ["미카사", "물러서! 저 둘, 진심이야!"], ["나레이션", "번개가 벽 위를 갈랐다. 갑옷 거인과 초대형 거인이 다시 모습을 드러낸다."], ["@", "배신자… 여기서 반드시 쓰러뜨린다!"]], post: [["나레이션", "갑옷 거인은 무릎을 꿇었지만, 벽 위에서 떨어진 초대형 거인의 열기가 모든 것을 삼켰다."], ["에르빈", "빼앗긴 동료를 되찾는다. 전 병력 추격하라. 모든 것을 걸고 달려라!"], ["나레이션", "추격전 끝에 동료는 돌아왔다. 그리고 벽 안의 왕이 가짜였다는 사실이 드러난다. 다음 목표는 월 마리아, 시간시나다."]] });
   SCRIPT[5].pre.splice(0, 1);
   CH.splice(7, 0, { type: 1, name: "CHAPTER 8 · 파라디 섬 공방전", desc: "시간시나 구를 덮친 마레군의 거인을 막아라", story: '레벨리오 급습의 보복. 마레군의 비행선이 <b>시간시나 구</b> 하늘에 나타났다.<br><b>갑옷 거인</b>과 <b>짐승 거인</b>, 네 발로 달리는 거인이 한꺼번에 덮친다. 이 거리를 세 번째로 내줄 수는 없다.', scouts: 4, rush: 0.9, sky: CH[0].sky, intro: "등장: 갑옷 거인(돌진) · 짐승 거인(돌 투척) · 질주 거인 · 기행종", waves: [{ n: 4, pool: ALLV, ab: 0.4, special: ["armor"] }, { n: 4, pool: ALLV, ab: 0.4, special: ["thrower", "runner"] }, { n: 4, pool: ALLV, ab: 0.5, special: ["armor", "thrower"] }] });
   SCRIPT.splice(7, 0, { pre: [["나레이션", "레벨리오에서 돌아온 뒤, 에렌은 동료들과 갈라섰다. 그를 따르는 병사들이 섬의 실권을 쥔다."], ["나레이션", "그때 하늘에 비행선이 나타났다. 마레군이 시간시나 구를 직접 덮친 것이다."], ["라이너", "에렌 예거… 이번에야말로 끝을 낸다."], ["아르민", "지금은 편을 가를 때가 아니야. 저들을 막지 못하면 섬 전체가 끝나."], ["장", "젠장, 또 이 거리냐. 좋아, 할 일은 하나지!"], ["@", "시간시나를 세 번째로 내줄 수는 없다. 간다!"]], post: [["나레이션", "싸움의 끝에서 에렌은 지크와 닿았고, '길'에서 시조의 힘을 손에 넣었다."], ["나레이션", "섬을 두른 세 겹의 벽이 한꺼번에 무너져 내린다. 벽 속에 잠들어 있던 거인들이 눈을 뜬다."], ["아르민", "에렌… 대체 무슨 짓을 하려는 거야…"]] });
@@ -33482,7 +33818,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       cp(3, { name: "EPILOGUE · 그 언덕의 나무 아래", desc: "3년 뒤 — 동료들을 만나고 언덕 위 큰 나무로 가라", epilogue: true, cityModel: true, scouts: 0, sky: [11848668, 120, 620, 16773336, 1.7], intro: "에필로그: 싸움은 없다 — 동료들에게 다가가 F로 말을 걸고, 언덕 위 큰 나무로 가자", story: "3년 뒤. 거인도, 벽 너머의 공포도 사라진 섬.<br>살아남은 사람들은 각자의 내일을 걸어가고 있다.<br><i>— 그리고 언덕 위 큰 나무 아래에서, 누군가 기다리고 있다.</i>", waves: [] })
     ];
     const S = [
-      { pre: [["나레이션", "오디하 항구. 수평선 너머로 땅이 울리고, 하늘이 증기로 흐려진다."], ["한지", "에렌을 멈추려면 저 비행정이 떠야 해. 엔진이 데워질 때까지, 내가 남을게."], ["&", "단장님, 혼자서는…!"], ["@", "그럼 같이 버틴다. 한 걸음이라도 늦추면 돼!"]], post: [["나레이션", "비행정이 바다 위로 떠올랐다. 항구에 남은 한 사람의 그림자가 불빛 속으로 사라졌다."], ["한지", "…다녀와. 심장을 바쳐라."], ["@", "……."]] },
+      { pre: [["나레이션", "오디하 항구. 수평선 너머로 땅이 울리고, 하늘이 증기로 흐려진다."], ["한지", "에렌을 멈추려면 저 비행정이 떠야 해. 엔진이 데워질 때까지, 내가 남을게."], ["&", "단장님, 혼자서는…!"], ["@", "그럼 같이 버틴다. 한 걸음이라도 늦추면 돼!"]], post: [["나레이션", "비행정이 바다 위로 떠올랐다. 항구에 남은 한 사람의 그림자가 불빛 속으로 사라졌다."], ["한지", "…다녀와. 뒤는 맡겨 둬."], ["@", "……."]] },
       { pre: [["나레이션", "살타 요새. 마레의 마지막 병력이 이곳에 모였다."], ["피크", "거대한 등에서 짐승 거인들이 쏟아지고 있어. 비행선이 하나둘 떨어져!"], ["라이너", "요새가 무너지면 사람들이 피할 곳이 없다. 막는다."], ["@", "바위가 떨어지는 곳을 보며 날아라. 짐승 거인부터!"]], post: [["나레이션", "복제 짐승 거인들이 쓰러졌다. 비행정이 거대한 등을 향해 방향을 튼다."], ["장", "…저 위에 내려야 해. 모두, 와이어 준비."]] },
       { pre: [["나레이션", "하늘과 땅이 맞닿은 곳. 비행정이 거대한 등뼈 위로 내려앉았다."], ["장", "목덜미 쪽 뼈 기둥에 폭약을 꽂는다. 세 군데다!"], ["피크", "역대 거인들이 깨어나고 있어. 서둘러!"], ["@", "빨간 상자까지 날아간다. 엄호해 줘!"]], post: [["나레이션", "폭약이 터지고, 산처럼 거대한 등이 크게 흔들렸다."], ["나레이션", "그 순간, 등뼈 위로 하얀 결정의 창이 솟아올랐다."], ["피크", "윽…!"]] },
       { pre: [["나레이션", "결정의 창에 차력 거인이 꿰뚫렸다. 하얗게 빛나는 전퇴 거인이 다가온다."], ["&", "피크를 구해야 해!"], ["@", "하얀 원을 보고 피한다. 그리고 본체를 깨뜨린다!"]], post: [["나레이션", "결정의 성채가 부서지고, 전퇴 거인이 무너졌다."], ["피크", "…고마워. 아직은 싸울 수 있어."]] },
@@ -33504,6 +33840,36 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     for (let i = 0; i < 9; i++) MP_NOTE[i] = "— 헌병단 이야기 — 헌병단 애니 레온하트는 마지막 출격에 함께했다.";
     for (const k in MISSIONS) MISSIONS[k].ch = -1;
   })();
+  (function () {
+    const PT = 3;
+    const ins = (i, w, at, lines) => SCRIPT[i] && SCRIPT[i][w].splice(at < 0 ? SCRIPT[i][w].length : at, 0, ...lines);
+    if (PT === 2 && SCRIPT[3]) {
+      SCRIPT[3].post = [
+        ["나레이션", "비행선이 구름 위로 떠올랐다. 모두가 겨우 숨을 돌린 그 순간—"],
+        ["나레이션", "화물칸 쪽에서 마른 총성이 한 번 울렸다. 몰래 올라탄 마레의 아이였다."],
+        ["@", "…어? 다들, 왜 그런 얼굴이에요…", "sasha"],
+        ["&", "눈 감지 마! 금방 섬에 도착해!", "sasha"],
+        ["@", "…고향 숲 냄새가 나요. 조금만… 쉬었다 갈게요.", "sasha"],
+        ["나레이션", "사냥꾼 마을에서 온 소녀는 조용히 눈을 감았다. 사샤의 이야기는 여기서 끝나고, 남은 싸움은 미카사가 이어받는다.", "sasha"],
+        ["사샤", "…다들, 왜 그런 얼굴이에요…", "!sasha"],
+        ["나레이션", "그날 조사병단은 사냥꾼 마을에서 온 동료를 잃었다.", "!sasha"],
+        ["코니", "…거짓말이지. 방금까지 같이 웃었잖아.", "!sasha"],
+        ["@", "…네 몫까지 싸울게, 사샤.", "!sasha"]
+      ];
+      ins(4, "pre", 1, [["@", "사샤가 지키고 싶어 했던 사람들이야. 이번엔 내가 지킨다.", "!sasha"]]);
+    }
+    if (PT === 3 && SCRIPT[0]) {
+      SCRIPT[0].post = [
+        ["나레이션", "비행정이 바다 위로 떠올랐다. 마지막 순간, 한지가 사다리를 붙잡고 기어올랐다."],
+        ["한지", "휴… 남는 줄 알았지? 아직 쓸 데가 있다고, 나."],
+        ["@", "……."]
+      ];
+      ins(7, "pre", 0, [["나레이션", "연기가 걷힌 자리에 한지의 모습은 없었다. 무지성 거인들만이 쓰러져 증기를 뿜고 있었다."], ["@", "…망할 안경. 거기서 잘 지켜봐라. 네가 연 길, 끝까지 간다.", "levi"], ["리바이", "…망할 안경. 거기서 잘 지켜봐라. 네가 연 길, 끝까지 간다.", "!levi"]]);
+      ins(3, "pre", -1, [["@", "…내가 지은 죄를 갚을 수 있다면, 여기서 갚겠다.", "reiner"]]);
+      ins(4, "pre", -1, [["@", "말로 멈출 수 없다면… 끝까지 붙잡을게. 그게 친구니까.", "hero"]]);
+      ins(7, "pre", -1, [["@", "…이번엔 도망치지 않아. 끝까지 같이 갈게.", "annie"], ["@", "…마지막까지, 같이 있을게.", "scout"]]);
+    }
+  })();
   function scriptFor(ci) {
     const o = CHAR_STORY[HEROKEY] && CHAR_STORY[HEROKEY][ci], n = IF_NOTE[HEROKEY];
     let pre = o ? o.pre : SCRIPT[ci].pre;
@@ -33514,11 +33880,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   }
   var STORY = { on: false, k1: false, hp: false };
   var DLG = { on: false, q: [], i: 0, done: null, barkT: 0 };
-  var JA_LINES = {"847년. 월 마리아가 무너지고 2년. 살아남은 아이들이 제104기 훈련병단의 문을 두드린다.": "847年。ウォール・マリアが陥落して2年。生き残った子どもたちが第104期訓練兵団の門を叩く。", "나는 교관 키스 샤디스다! 지금의 너희는 거인의 먹이조차 못 된다!": "私は教官のキース・シャーディスだ!今の貴様らは巨人のエサにすらなれん!", "거기 너! 이름과 여기 온 이유를 대라!": "そこの貴様!名前と、ここへ来た理由を言え!", "넷! 거인과 싸우기 위해 왔습니다!": "はっ!巨人と戦うために来ました!", "(우물우물)… 찐 감자입니다. 식기 전에 먹어야 해서요.": "(もぐもぐ)…蒸かした芋です。冷めないうちに食べたくて。", "거인을 전부 몰아낸다. 그것 하나만 생각하며 여기까지 왔어.": "巨人を全部追い出す。それだけを考えてここまで来たんだ。", "에렌이 가는 곳이면 어디든 간다. 그게 내가 여기 있는 이유야.": "エレンが行く所なら、どこへでも行く。それが私がここにいる理由。", "나는 강하지 않아. 그래도 벽 밖의 세계를 보고 싶어. 책에서 읽은 그 바다를.": "僕は強くない。それでも壁の外の世界を見たいんだ。本で読んだ、あの海を。", "나는 훈련병을 거치지 않았다. 지하도시에서 기어 올라온 몸이지. …신병들 자세나 봐 주겠다.": "俺は訓練兵を経ていない。地下街から這い上がった身だ。…新兵どもの姿勢でも見てやる。", "아버지는 반드시 돌아오라고 했어. 그것만이 내가 여기 있는 이유야.": "お父さんは必ず帰って来いと言った。それだけが、私がここにいる理由。", "나는 전사다. 그리고… 이 녀석들에게는 믿음직한 형이어야 한다.": "俺は戦士だ。そして…こいつらにとっては、頼れる兄貴でなければならない。", "…전원 입체기동 훈련장으로! 표적의 목덜미를 베지 못하는 놈은 개척지로 돌려보낸다!": "…全員、立体機動の訓練場へ!標的のうなじを斬れない者は開拓地へ送り返す!", "…나쁘지 않다. 자세가 흔들리지 않는군. 오늘부로 너희는 훈련병이다.": "…悪くない。姿勢がぶれていないな。今日から貴様らは訓練兵だ。", "훈련은 3년 동안 이어졌다.": "訓練は3年間続いた。", "입단식 날 밤. 눈을 감자 2년 전 그날이 되살아난다.": "入団式の夜。目を閉じると、2年前のあの日がよみがえる。", "845년. 인류는 백 년 동안 벽 안에서 거인을 잊고 살았다.": "845年。人類は百年のあいだ、壁の中で巨人を忘れて暮らしていた。", "그날, 월 마리아 남쪽 끝 시간시나 구. 50미터 성벽 위로 초대형 거인이 얼굴을 내밀었다.": "その日、ウォール・マリア南端のシガンシナ区。50メートルの壁の上に、超大型巨人が顔を出した。", "저 벽은 50미터나 되는데… 저 거인은 그 위에서 내려다보고 있어…!": "あの壁は50メートルもあるのに…あの巨人は、その上から見下ろしてる…!", "성문이 뚫렸어… 거인들이 들어온다!": "門が破られた…巨人が入ってくる!", "에렌, 정신 차려. 여기서 멈추면 죽어.": "エレン、しっかりして。ここで止まったら死ぬ。", "갑옷 거인이 안쪽 성문마저 부쉈다. 주둔병단만으로는 막을 수 없다.": "鎧の巨人が内側の門まで壊した。駐屯兵団だけでは止められない。", "무지성 거인 28체, 갑옷 거인, 그리고 초대형 거인… 전부 쓰러뜨려야 이 거리를 지킨다. 간다!": "無垢の巨人28体、鎧の巨人、そして超大型巨人…全部倒さなければこの街は守れない。行くぞ!", "그날 인류는 월 마리아를 잃었고, 살아남은 사람들은 월 로제 안쪽으로 물러났다.": "その日、人類はウォール・マリアを失い、生き残った人々はウォール・ローゼの内側へ退いた。", "…몰아내겠어. 이 세상에서, 한 마리도 남기지 않고.": "…駆逐してやる。この世から、一匹残らず。", "…기억에서 깨어난다. 3년의 훈련이 끝나고 850년, 104기가 졸업하는 날이 왔다.": "…記憶から目を覚ます。3年の訓練が終わり、850年、104期が卒業する日が来た。", "850년. 인류는 세 겹의 벽 안에서 백 년의 평화를 누렸다. 5년 전, 시간시나가 무너지기 전까지는.": "850年。人類は三重の壁の中で百年の平和を過ごした。5年前、シガンシナが落ちるまでは。", "오늘, 트로스트 구의 성문 위로 초대형 거인이 다시 모습을 드러냈다.": "今日、トロスト区の門の上に、超大型巨人が再び姿を現した。", "성문이… 뚫렸어. 거인들이 들어온다!": "門が…破られた。巨人が入ってくる!", "진정해, 아르민. 훈련병단 104기, 이제 우리가 싸울 차례야.": "落ち着いて、アルミン。訓練兵団104期、今度は私たちが戦う番。", "5년 전엔 도망칠 수밖에 없었어. 이번엔 다르다. 한 마리도 남기지 않고 몰아내겠어!": "5年前は逃げることしかできなかった。今度は違う。一匹残らず駆逐してやる!", "5년 전의 나와는 달라. 이번에는 내가 지킨다!": "5年前の俺とは違う。今度は俺が守る!", "에렌은 반드시 살아 있어. 나는 강해. 그러니까 싸운다.": "エレンは必ず生きてる。私は強い。だから戦う。", "생각을 멈추면 안 돼. 내가 할 수 있는 건 생각하는 것뿐이니까.": "考えるのをやめちゃだめだ。僕にできるのは、考えることだけなんだから。", "…쓸데없이 죽이고 싶진 않아. 길만 막지 않으면.": "…無駄に殺したくはない。道さえ塞がなければ。", "(저 구멍은 우리가 낸 거다. …생각하지 마라. 지금 나는 병사다.)": "(あの穴は俺たちが開けたものだ。…考えるな。今の俺は兵士だ。)", "입체기동장치 점검 완료. 전위로 나간다!": "立体機動装置、点検完了。前衛に出る!", "에렌은 거인이 되어 큰 바위를 짊어지고 성문의 구멍을 막았다. 인류가 처음으로 거인에게 이긴 날이었다.": "エレンは巨人になり、大岩を担いで門の穴を塞いだ。人類が初めて巨人に勝った日だった。", "하아… 살았다. 진짜로 우리가 해낸 거냐?": "はあ…生きてる。本当に俺たちがやったのか?", "거리의 거인은 막았어. 인류가 거인에게서 처음으로 땅을 지켜 낸 거야.": "街の巨人は食い止めた。人類が初めて、巨人から土地を守り抜いたんだ。", "전투가 끝나고, 훈련병들은 저마다 몸담을 병단을 선택한다.": "戦いが終わり、訓練兵たちはそれぞれ所属する兵団を選ぶ。", "…나는 조사병단으로 간다. 벽 밖의 진실을 보러.": "…俺は調査兵団に行く。壁の外の真実を見に。", "한 달 뒤, 제57회 벽외 조사. 신병들을 포함한 조사병단이 벽 밖으로 나선다.": "一か月後、第57回壁外調査。新兵を含む調査兵団が壁の外へ出る。", "장거리 색적 진형을 유지하라. 거인을 발견하면 연막탄으로 알려라.": "長距離索敵陣形を維持せよ。巨人を見つけたら煙弾で知らせろ。", "오른쪽 날개에서 검은 연막… 기행종이야! 보통 거인과 움직임이 달라.": "右翼から黒い煙弾…奇行種だ!普通の巨人と動きが違う。", "예측하려 들지 마라. 발목을 끊어 넘어뜨리고 목덜미를 쳐라.": "予測しようとするな。足首を斬って倒し、うなじを狙え。", "네 발로 달려오는 놈도 있어. 서로 간격을 벌리지 마.": "四つ足で走ってくる奴もいる。お互い、間隔を空けないで。", "내 반의 누구도 헛되이 죽게 두지 않는다. 그렇게 만들어 보인다.": "俺の班の誰も、無駄死にはさせない。そうしてみせる。", "찾아야 할 사람이 있어. 방해하면 벤다.": "探さなきゃいけない人がいる。邪魔をするなら斬る。", "진형을 지킨다. 덤벼라!": "陣形を守る。かかってこい!", "이상해… 거인들 사이에 한 체, 사람을 쫓는 게 아니라 누군가를 찾고 있었어.": "おかしい…巨人の中に一体、人を追うんじゃなくて、誰かを探していた。", "지성을 가진 거인이다. 그리고 그 정체는 우리 안에 있다.": "知性を持つ巨人だ。そしてその正体は、我々の中にいる。", "쥐새끼를 잡을 덫을 놓는다. 무대는 벽 안, 스토헤스 구다.": "ネズミを捕まえる罠を仕掛ける。舞台は壁の中、ストヘス区だ。", "스토헤스 구. 조사병단은 여성형 거인으로 의심되는 헌병단 신병을 지하 통로로 유인한다.": "ストヘス区。調査兵団は、女型の巨人と疑われる憲兵団の新兵を地下通路へ誘い込む。", "애니… 같이 지하로 가 주기만 하면 돼. 그러면 네가 아니라고 믿을 수 있어.": "アニ…一緒に地下へ来てくれるだけでいい。そうすれば、君じゃないって信じられる。", "…아르민, 넌 왜 끝까지 나를 믿으려 했지? 미안. 난 네가 바라던 사람이 못 돼.": "…アルミン、どうして最後まで私を信じようとしたの?ごめん。私はあんたが望んだ人にはなれない。", "번개가 내리치고, 거리 한복판에 여성형 거인이 일어선다.": "稲妻が落ち、街の真ん中に女型の巨人が立ち上がる。", "망설이지 마. 싸우지 않으면 여기서 모두 죽어.": "ためらわないで。戦わなければ、ここでみんな死ぬ。", "…알아. 그래도 싸운다. 내 안의 거인으로!": "…分かってる。それでも戦う。俺の中の巨人で!", "애니… 왜 너야. 왜 하필 너냐고!": "アニ…なんでお前なんだ。なんで、よりによってお前なんだよ!", "애니. 더는 에렌에게 손대지 못하게 하겠어.": "アニ。もうエレンには手を出させない。", "애니, 네가 나쁜 사람이 아니길 끝까지 바랐어.": "アニ、君が悪い人じゃないことを、最後まで願っていたよ。", "거인의 힘으로 맞선다. 여기서 끝낸다!": "巨人の力で立ち向かう。ここで終わらせる!", "쓰러진 여성형 거인은 스스로를 단단한 결정 속에 가두었다.": "倒れた女型の巨人は、自らを硬い結晶の中に閉じ込めた。", "그리고 부서진 성벽 틈에서, 벽 속에 잠든 거인의 얼굴이 드러났다.": "そして崩れた壁の隙間から、壁の中で眠る巨人の顔が現れた。", "벽 안에… 거인이? 이 벽은 대체 무엇으로 만들어진 거지…": "壁の中に…巨人が?この壁はいったい何でできているんだ…", "적은 벽 안에도, 바다 건너에도 있다. 우리는 진실을 향해 나아간다.": "敵は壁の中にも、海の向こうにもいる。我々は真実へ向かって進む。", "스토헤스 전투 뒤, 월 로제 안쪽에 거인이 나타났다는 급보가 온다. 벽은 어디도 뚫리지 않았는데도.": "ストヘスの戦いの後、ウォール・ローゼの内側に巨人が現れたとの急報が届く。壁はどこも破られていないのに。", "무장 없이 대기하던 104기는 밤길을 달려 낡은 우트가르드 성으로 피한다. 달빛 아래, 움직일 리 없는 거인들이 성을 에워쌌다.": "武装もなく待機していた104期は、夜道を駆けて古びたウトガルド城へ逃げ込む。月明かりの下、動くはずのない巨人たちが城を取り囲んだ。", "말도 안 돼… 밤인데 왜 움직이는 거야!": "嘘だろ…夜なのに、なんで動いてるんだよ!", "탑을 지킨다! 가스와 칼날이 남아 있는 한, 한 마리도 올려보내지 마라!": "塔を守る!ガスと刃が残っている限り、一体も登らせるな!", "멀리 벽 위에서, 털로 덮인 거인이 돌을 집어 든다.": "遠く壁の上で、毛に覆われた巨人が石をつかみ上げる。", "밤에 움직이는 거인이라. 귀찮은 일만 늘어나는군.": "夜に動く巨人か。面倒ごとばかり増えるな。", "동이 틀 때까지 버틴다. 간다!": "夜が明けるまで持ちこたえる。行くぞ!", "…크리스타. 약속해. 이제부터는 네 진짜 이름으로 살아.": "…クリスタ。約束して。これからは、本当の名前で生きて。", "유미르는 거인이 되어 무너지는 탑을 지켰고, 새벽에 조사병단 본대가 도착했다.": "ユミルは巨人となって崩れる塔を守り、夜明けに調査兵団の本隊が到着した。", "살아남은 104기는 벽 위로 올라간다. 그리고 그 자리에서, 라이너가 입을 연다.": "生き残った104期は壁の上へ登る。そしてその場で、ライナーが口を開く。", "…5년 전 벽을 부순 건 우리다. 내가 갑옷 거인이고, 베르톨트가 초대형 거인이야.": "…5年前、壁を壊したのは俺たちだ。俺が鎧の巨人で、ベルトルトが超大型巨人だ。", "…너 지쳤구나, 라이너. 그런 말을 할 리가 없잖아.": "…お前、疲れてるんだよ、ライナー。そんなこと言うはずないだろ。", "물러서! 저 둘, 진심이야!": "下がって!あの二人、本気よ!", "번개가 벽 위를 갈랐다. 갑옷 거인과 초대형 거인이 다시 모습을 드러낸다.": "稲妻が壁の上を裂いた。鎧の巨人と超大型巨人が、再び姿を現す。", "라이너… 너희만은, 내 손으로 반드시 쓰러뜨린다.": "ライナー…お前らだけは、俺の手で必ず倒す。", "두 번 다시 빼앗기지 않아. 에렌을 돌려줘.": "二度と奪わせない。エレンを返して。", "전사인지 병사인지 이제 나도 모르겠다. 그래도 끝까지 책임은 진다.": "戦士なのか兵士なのか、もう俺にも分からない。それでも最後まで責任は取る。", "배신자… 여기서 반드시 쓰러뜨린다!": "裏切り者…ここで必ず倒す!", "갑옷 거인은 무릎을 꿇었지만, 벽 위에서 떨어진 초대형 거인의 열기가 모든 것을 삼켰다.": "鎧の巨人は膝をついたが、壁の上から落ちてきた超大型巨人の熱がすべてを飲み込んだ。", "빼앗긴 동료를 되찾는다. 전 병력 추격하라. 심장을 바쳐라!": "奪われた仲間を取り戻す。全兵力、追撃せよ。心臓を捧げよ!", "추격전 끝에 동료는 돌아왔다. 그리고 벽 안의 왕이 가짜였다는 사실이 드러난다. 다음 목표는 월 마리아, 시간시나다.": "追撃戦の末、仲間は戻った。そして壁の中の王が偽物だったことが明らかになる。次の目標はウォール・マリア、シガンシナだ。", "되찾은 동료, 그리고 드러난 사실. 벽 안의 왕은 가짜였고, 진짜 왕가는 레이스 가문이었다.": "取り戻した仲間、そして明らかになった事実。壁の中の王は偽物で、本当の王家はレイス家だった。", "지하 예배당이 무너지고, 당주 로드 레이스가 스스로 거인이 되었다. 너무 커서 일어서지도 못한 채, 열기를 뿜으며 오르부드 구로 다가온다.": "地下礼拝堂が崩れ、当主ロッド・レイスは自ら巨人になった。大きすぎて立ち上がることもできず、熱を吐きながらオルブド区へ迫る。", "성벽의 포로는 멈출 수 없다. 놈이 벽에 얼굴을 들이밀 때, 그때가 유일한 기회다.": "壁上の砲では止められない。奴が壁に顔を出す時、その時が唯一の機会だ。", "저도 싸우겠습니다. 이 벽의 진짜 여왕이 될 사람으로서.": "私も戦います。この壁の、本当の女王になる者として。", "…멋대로 해라. 대신 죽지 마라.": "…好きにしろ。ただし、死ぬな。", "케니… 당신은 대체 내게 뭐였던 거지.": "ケニー…あんたは、俺にとって何だったんだ。", "주변부터 정리하고, 저 거대한 놈을 쓰러뜨린다!": "周りから片付けて、あの巨大な奴を倒す!", "마지막 일격은 히스토리아의 칼이었다. 사람들은 벽 위의 그 모습을 보았고, 그녀는 여왕이 되었다.": "最後の一撃はヒストリアの刃だった。人々は壁の上のその姿を見て、彼女は女王になった。", "(리바이의 어깨를 툭 치며) …어때요! 저는 여왕이라고요!": "(リヴァイの肩をぽんと叩いて)…どうですか!私は女王ですよ!", "…너희들, 고맙다.": "…お前ら、ありがとうな。", "왕정은 바뀌었고, 새 무기가 만들어졌다. 다음 목표는 월 마리아. 시간시나 구다.": "王政は変わり、新しい武器が作られた。次の目標はウォール・マリア。シガンシナ区だ。", "월 마리아 탈환 작전. 조사병단은 밤을 달려 시간시나 구로 돌아왔다. 에렌의 집 지하실에 진실이 있다.": "ウォール・マリア奪還作戦。調査兵団は夜を駆け、シガンシナ区へ戻ってきた。エレンの家の地下室に真実がある。", "벽 뒤에 짐승 거인이 진을 쳤다. 놈이 던지는 돌을 피해 건물 뒤로 붙어라.": "壁の向こうに獣の巨人が陣を張った。奴の投げる石を避け、建物の陰に入れ。", "새 무기 뇌창이다! 갑옷 거인의 장갑도 이걸로는 뚫린다.": "新兵器、雷槍だ!鎧の巨人の装甲も、これなら貫ける。", "짐승은 내가 벤다. 그렇게 약속했다.": "獣は俺が斬る。そう約束した。", "초대형 거인은 내가 시간을 끌게. 그 틈을 노려 줘.": "超大型巨人は僕が時間を稼ぐ。その隙を狙って。", "돌아왔어. 내 집으로. 그 지하실로.": "帰ってきた。俺の家に。あの地下室に。", "이 세계는 잔혹해. 그래도… 아름다워.": "この世界は残酷だ。それでも…美しい。", "바다를 보러 가자고 약속했으니까. 내 몫은 여기서 시간을 버는 거야.": "海を見に行こうって約束したから。僕の役目は、ここで時間を稼ぐことだ。", "에르빈, 꿈은 내려놓고 죽어 줘. 짐승은 내가 벤다.": "エルヴィン、夢を諦めて死んでくれ。獣は俺が斬る。", "여기서 물러서면 돌아갈 곳이 없다. 전원 돌격!": "ここで退けば、帰る場所はない。全員、突撃!", "많은 병사가 돌아오지 못했다. 살아남은 사람들은 무너진 집의 지하실 문을 열었다.": "多くの兵士が帰らなかった。生き残った者たちは、崩れた家の地下室の扉を開けた。", "책 세 권과 사진 한 장. 벽 밖에서 인류는 멸망하지 않았고, 그 세계는 벽 안의 사람들을 악마라고 불렀다.": "三冊の本と一枚の写真。壁の外で人類は滅びておらず、その世界は壁の中の人々を悪魔と呼んでいた。", "바다야… 정말로 있었어.": "海だ…本当にあったんだ。", "저 바다 건너의 적을 전부 쓰러뜨리면… 우리는 자유로워질 수 있을까?": "あの海の向こうの敵を全部倒せば…俺たちは自由になれるのか?", "4년 뒤. 바다 건너의 대국 마레. 벽 밖에 있던 것은 자유가 아니라, 적이 된 세계였다.": "4年後。海の向こうの大国マーレ。壁の外にあったのは自由ではなく、敵となった世界だった。", "레벨리오 수용구의 축제 밤. 무대 아래에서 한 남자가 옛 동료와 마주 앉는다.": "レベリオ収容区の祭りの夜。舞台の下で、一人の男が昔の仲間と向かい合って座る。", "…에렌. 어떻게 여기에. 무엇을 하러 온 거지.": "…エレン。どうしてここに。何をしに来た。", "너와 같아, 라이너. 나도 멈출 수 없었어. 그저 앞으로 나아갈 뿐이야.": "お前と同じだよ、ライナー。俺も止まれなかった。ただ前へ進むだけだ。", "신호가 올랐다! 조사병단 전원 강하. 목표는 마레 전사대의 거인이다!": "信号が上がった!調査兵団、全員降下。目標はマーレ戦士隊の巨人だ!", "짐승은 내가 맡는다. 너희는 갑옷과 나머지를 눌러라.": "獣は俺が引き受ける。お前らは鎧と残りを抑えろ。", "나는 계속 나아간다. 적을 전부 쓰러뜨릴 때까지.": "俺は進み続ける。敵を全部倒すまで。", "이 힘을 물려받은 건 나야. 그 무게에서 도망치지 않겠어.": "この力を受け継いだのは僕だ。その重さから逃げない。", "에렌… 네 말이 맞다. 전부 내가 나빴어.": "エレン…お前の言う通りだ。全部、俺が悪かった。", "날이 밝기 전에 끝내고 비행선으로 돌아간다!": "夜が明ける前に終わらせて、飛行船に戻る!", "전원 비행선에 올라타! 철수한다!": "全員、飛行船に乗れ!撤退する!", "…이겼지만, 너무 많은 것을 부쉈어.": "…勝ったけど、あまりにも多くのものを壊した。", "이제 세계가 우리를 향해 올 거야. 그리고 그 끝에는…": "これから世界が僕たちに向かってくる。そしてその先には…", "레벨리오에서 돌아온 뒤, 에렌은 동료들과 갈라섰다. 그를 따르는 병사들이 섬의 실권을 쥔다.": "レベリオから戻った後、エレンは仲間たちと決別した。彼に従う兵士たちが島の実権を握る。", "그때 하늘에 비행선이 나타났다. 마레군이 시간시나 구를 직접 덮친 것이다.": "その時、空に飛行船が現れた。マーレ軍がシガンシナ区を直接襲ったのだ。", "에렌 예거… 이번에야말로 끝을 낸다.": "エレン・イェーガー…今度こそ終わらせる。", "지금은 편을 가를 때가 아니야. 저들을 막지 못하면 섬 전체가 끝나.": "今は敵味方を分けている場合じゃない。彼らを止められなければ、島全体が終わる。", "젠장, 또 이 거리냐. 좋아, 할 일은 하나지!": "くそ、またこの街かよ。いいさ、やることは一つだ!", "…다들 미안. 그래도 나는 멈추지 않아.": "…みんな、ごめん。それでも俺は止まらない。", "에렌, 너는 대체 어디까지 가 버리려는 거야.": "エレン、あなたはいったい、どこまで行ってしまうつもりなの。", "결정 속에서 4년. 눈을 떠 보니 세상이 끝나려 하고 있었어.": "結晶の中で4年。目を覚ましたら、世界が終わろうとしていた。", "시간시나를 세 번째로 내줄 수는 없다. 간다!": "シガンシナを三度も明け渡すわけにはいかない。行くぞ!", "싸움의 끝에서 에렌은 지크와 닿았고, '길'에서 시조의 힘을 손에 넣었다.": "戦いの果てにエレンはジークに触れ、「道」で始祖の力を手に入れた。", "섬을 두른 세 겹의 벽이 한꺼번에 무너져 내린다. 벽 속에 잠들어 있던 거인들이 눈을 뜬다.": "島を囲む三重の壁が一斉に崩れ落ちる。壁の中で眠っていた巨人たちが目を覚ます。", "에렌… 대체 무슨 짓을 하려는 거야…": "エレン…いったい何をするつもりなんだ…", "벽이 무너졌다. 벽 속에 잠들어 있던 수많은 초대형 거인이 깨어나 행진을 시작한다. 땅울림.": "壁が崩れた。壁の中で眠っていた無数の超大型巨人が目覚め、行進を始める。地鳴らしだ。", "이대로 두면 모든 것이 짓밟혀. 막아야 해… 우리가.": "このままでは、すべてが踏み潰される。止めなきゃ…僕たちが。", "어제는 적이었지만 오늘은 같은 편이다. 등을 맡기겠다.": "昨日は敵だったが、今日は味方だ。背中を預ける。", "…나도 간다. 이번엔 도망치지 않아.": "…私も行く。今度は逃げない。", "지켜야 할 약속이 하나 남아 있다. 그걸 끝내러 간다.": "守るべき約束が一つ残っている。それを終わらせに行く。", "에렌… 반드시 멈추게 하고, 데리고 돌아갈게.": "エレン…必ず止めて、連れて帰る。", "…아니, 이건 내가 바라던 자유가 아니야. 내 손으로 멈춘다.": "…いや、これは俺が望んだ自由じゃない。俺の手で止める。", "목도리를 감아 줘서 고마웠어. 이번엔 내가 끝낼게.": "マフラーを巻いてくれて、ありがとう。今度は私が終わらせる。", "말로 풀고 싶었어. 그래도 지금은 멈추는 게 먼저야, 에렌.": "話し合いで解決したかった。でも今は止めるのが先だ、エレン。", "약속은 지킨다. 지크, 네 목은 내 것이다.": "約束は守る。ジーク、お前の首は俺のものだ。", "아버지를 만나러 갈 거야. 그러려면 저걸 멈춰야 해.": "お父さんに会いに行く。そのためには、あれを止めないと。", "이번에야말로 사람을 구하는 쪽에 선다. 갑옷은 그러라고 있는 거다.": "今度こそ、人を救う側に立つ。鎧はそのためにあるんだ。", "행진의 선두를 끊는다. 한 체도 성벽에 닿게 하지 마라!": "行進の先頭を断つ。一体も壁に届かせるな!", "행진이 멈췄다. 초대형 거인들은 증기가 되어 흩어지고, 대지에 고요가 돌아왔다.": "行進が止まった。超大型巨人たちは蒸気となって散り、大地に静けさが戻った。", "끝났어… 이제 우리는 칼이 아니라 말로 세계와 마주해야 해.": "終わった…これから僕たちは、刃じゃなく言葉で世界と向き合わなきゃいけない。", "…다녀왔어. 이제, 편히 쉬어.": "…ただいま。もう、ゆっくり休んで。", "다들 보고 있었나. 이게 너희가 바친 심장이 닿은 곳이다.": "みんな、見ていたか。これが、お前らの捧げた心臓の行き着いた先だ。", "— 끝 —": "— 終わり —", "우클릭으로 와이어를 쏴라. 누르고 있으면 몸이 끌려간다. 건물에 걸고 날아!": "右クリックでワイヤーを撃て。押している間、体が引っ張られる。建物に掛けて飛べ!", "Space는 가스 분사다. 빠를수록 칼이 깊이 들어간다.": "スペースはガス噴射だ。速いほど刃が深く入る。", "표적 뒤로 돌아 목덜미의 표식을 좌클릭으로 베어라. 5체 전부다!": "標的の後ろへ回り、うなじの印を左クリックで斬れ。5体すべてだ!", "X는 쌍갈래 와이어, V는 회전 베기다. 몸으로 익혀라!": "Xは二股ワイヤー、Vは回転斬りだ。体で覚えろ!", "갑옷 거인이 쓰러졌어. 숨 돌릴 틈 없어, 다음!": "鎧の巨人が倒れた。休んでる暇はない、次!", "짐승 놈이 쓰러졌다. 돌 날아올 걱정은 덜었군.": "獣の野郎が倒れた。石が飛んでくる心配は減ったな。", "초대형 거인이… 쓰러졌어! 우리가 해낸 거야!": "超大型巨人が…倒れた!僕たちがやったんだ!", "스물여덟! 무지성은 전부 정리했다. 남은 건 큰 놈들뿐이야!": "28体!無垢の巨人は全部片付けた。残るはデカい奴らだけだ!", "열 마리째. 아직 칼을 쥘 힘은 남았겠지.": "十体目。まだ刃を握る力は残っているだろうな。", "좋아, 한 체 토벌! 그 기세야!": "よし、一体討伐!その調子だ!", "넘어졌어! 일어나기 전에 목덜미로 가!": "倒れた!起き上がる前に、うなじへ!", "무리하지 마! 초록 빛기둥 보급소에서 숨을 돌려!": "無理しないで!緑の光の補給所で息を整えて!", "저 번개는… 거인의 힘이야! 거인의 체력이 다하기 전에 끝내!": "あの稲妻は…巨人の力だ!巨人の体力が尽きる前に終わらせて!", "집이 통째로 무너졌어… 저 덩치들 근처에선 지붕도 믿지 마!": "家が丸ごと崩れた…あのデカブツの近くじゃ、屋根も信用するなよ!", "저 덩치는 한 번에 안 쓰러진다. 목덜미를 계속 쳐라. 70번이든 100번이든.": "あのデカブツは一度じゃ倒れない。うなじを斬り続けろ。70回でも100回でもだ。", "…네 칼, 내가 이어서 쓸게. 헛되게 하지 않아.": "…お前の刃、俺が引き継ぐ。無駄にはしない。"};
+  var JA_LINES = {"847년. 월 마리아가 무너지고 2년. 살아남은 아이들이 제104기 훈련병단의 문을 두드린다.": "847年。ウォール・マリアが陥落して2年。生き残った子どもたちが第104期訓練兵団の門を叩く。", "나는 교관 키스 샤디스다! 지금의 너희는 거인의 먹이조차 못 된다!": "私は教官のキース・シャーディスだ!今の貴様らは巨人のエサにすらなれん!", "거기 너! 이름과 여기 온 이유를 대라!": "そこの貴様!名前と、ここへ来た理由を言え!", "넷! 거인과 싸우기 위해 왔습니다!": "はっ!巨人と戦うために来ました!", "(우물우물)… 찐 감자입니다. 식기 전에 먹어야 해서요.": "(もぐもぐ)…蒸かした芋です。冷めないうちに食べたくて。", "거인을 전부 몰아낸다. 그것 하나만 생각하며 여기까지 왔어.": "巨人を全部追い出す。それだけを考えてここまで来たんだ。", "에렌이 가는 곳이면 어디든 간다. 그게 내가 여기 있는 이유야.": "エレンが行く所なら、どこへでも行く。それが私がここにいる理由。", "나는 강하지 않아. 그래도 벽 밖의 세계를 보고 싶어. 책에서 읽은 그 바다를.": "僕は強くない。それでも壁の外の世界を見たいんだ。本で読んだ、あの海を。", "나는 훈련병을 거치지 않았다. 지하도시에서 기어 올라온 몸이지. …신병들 자세나 봐 주겠다.": "俺は訓練兵を経ていない。地下街から這い上がった身だ。…新兵どもの姿勢でも見てやる。", "아버지는 반드시 돌아오라고 했어. 그것만이 내가 여기 있는 이유야.": "お父さんは必ず帰って来いと言った。それだけが、私がここにいる理由。", "나는 전사다. 그리고… 이 녀석들에게는 믿음직한 형이어야 한다.": "俺は戦士だ。そして…こいつらにとっては、頼れる兄貴でなければならない。", "…전원 입체기동 훈련장으로! 표적의 목덜미를 베지 못하는 놈은 개척지로 돌려보낸다!": "…全員、立体機動の訓練場へ!標的のうなじを斬れない者は開拓地へ送り返す!", "…나쁘지 않다. 자세가 흔들리지 않는군. 오늘부로 너희는 훈련병이다.": "…悪くない。姿勢がぶれていないな。今日から貴様らは訓練兵だ。", "훈련은 3년 동안 이어졌다.": "訓練は3年間続いた。", "입단식 날 밤. 눈을 감자 2년 전 그날이 되살아난다.": "入団式の夜。目を閉じると、2年前のあの日がよみがえる。", "845년. 인류는 백 년 동안 벽 안에서 거인을 잊고 살았다.": "845年。人類は百年のあいだ、壁の中で巨人を忘れて暮らしていた。", "그날, 월 마리아 남쪽 끝 시간시나 구. 50미터 성벽 위로 초대형 거인이 얼굴을 내밀었다.": "その日、ウォール・マリア南端のシガンシナ区。50メートルの壁の上に、超大型巨人が顔を出した。", "저 벽은 50미터나 되는데… 저 거인은 그 위에서 내려다보고 있어…!": "あの壁は50メートルもあるのに…あの巨人は、その上から見下ろしてる…!", "성문이 뚫렸어… 거인들이 들어온다!": "門が破られた…巨人が入ってくる!", "에렌, 정신 차려. 여기서 멈추면 죽어.": "エレン、しっかりして。ここで止まったら死ぬ。", "갑옷 거인이 안쪽 성문마저 부쉈다. 주둔병단만으로는 막을 수 없다.": "鎧の巨人が内側の門まで壊した。駐屯兵団だけでは止められない。", "무지성 거인 28체, 갑옷 거인, 그리고 초대형 거인… 전부 쓰러뜨려야 이 거리를 지킨다. 간다!": "無垢の巨人28体、鎧の巨人、そして超大型巨人…全部倒さなければこの街は守れない。行くぞ!", "그날 인류는 월 마리아를 잃었고, 살아남은 사람들은 월 로제 안쪽으로 물러났다.": "その日、人類はウォール・マリアを失い、生き残った人々はウォール・ローゼの内側へ退いた。", "…몰아내겠어. 이 세상에서, 한 마리도 남기지 않고.": "…駆逐してやる。この世から、一匹残らず。", "…기억에서 깨어난다. 3년의 훈련이 끝나고 850년, 104기가 졸업하는 날이 왔다.": "…記憶から目を覚ます。3年の訓練が終わり、850年、104期が卒業する日が来た。", "850년. 인류는 세 겹의 벽 안에서 백 년의 평화를 누렸다. 5년 전, 시간시나가 무너지기 전까지는.": "850年。人類は三重の壁の中で百年の平和を過ごした。5年前、シガンシナが落ちるまでは。", "오늘, 트로스트 구의 성문 위로 초대형 거인이 다시 모습을 드러냈다.": "今日、トロスト区の門の上に、超大型巨人が再び姿を現した。", "성문이… 뚫렸어. 거인들이 들어온다!": "門が…破られた。巨人が入ってくる!", "진정해, 아르민. 훈련병단 104기, 이제 우리가 싸울 차례야.": "落ち着いて、アルミン。訓練兵団104期、今度は私たちが戦う番。", "5년 전엔 도망칠 수밖에 없었어. 이번엔 다르다. 한 마리도 남기지 않고 몰아내겠어!": "5年前は逃げることしかできなかった。今度は違う。一匹残らず駆逐してやる!", "5년 전의 나와는 달라. 이번에는 내가 지킨다!": "5年前の俺とは違う。今度は俺が守る!", "에렌은 반드시 살아 있어. 나는 강해. 그러니까 싸운다.": "エレンは必ず生きてる。私は強い。だから戦う。", "생각을 멈추면 안 돼. 내가 할 수 있는 건 생각하는 것뿐이니까.": "考えるのをやめちゃだめだ。僕にできるのは、考えることだけなんだから。", "…쓸데없이 죽이고 싶진 않아. 길만 막지 않으면.": "…無駄に殺したくはない。道さえ塞がなければ。", "(저 구멍은 우리가 낸 거다. …생각하지 마라. 지금 나는 병사다.)": "(あの穴は俺たちが開けたものだ。…考えるな。今の俺は兵士だ。)", "입체기동장치 점검 완료. 전위로 나간다!": "立体機動装置、点検完了。前衛に出る!", "에렌은 거인이 되어 큰 바위를 짊어지고 성문의 구멍을 막았다. 인류가 처음으로 거인에게 이긴 날이었다.": "エレンは巨人になり、大岩を担いで門の穴を塞いだ。人類が初めて巨人に勝った日だった。", "하아… 살았다. 진짜로 우리가 해낸 거냐?": "はあ…生きてる。本当に俺たちがやったのか?", "거리의 거인은 막았어. 인류가 거인에게서 처음으로 땅을 지켜 낸 거야.": "街の巨人は食い止めた。人類が初めて、巨人から土地を守り抜いたんだ。", "전투가 끝나고, 훈련병들은 저마다 몸담을 병단을 선택한다.": "戦いが終わり、訓練兵たちはそれぞれ所属する兵団を選ぶ。", "…나는 조사병단으로 간다. 벽 밖의 진실을 보러.": "…俺は調査兵団に行く。壁の外の真実を見に。", "한 달 뒤, 제57회 벽외 조사. 신병들을 포함한 조사병단이 벽 밖으로 나선다.": "一か月後、第57回壁外調査。新兵を含む調査兵団が壁の外へ出る。", "장거리 색적 진형을 유지하라. 거인을 발견하면 연막탄으로 알려라.": "長距離索敵陣形を維持せよ。巨人を見つけたら煙弾で知らせろ。", "오른쪽 날개에서 검은 연막… 기행종이야! 보통 거인과 움직임이 달라.": "右翼から黒い煙弾…奇行種だ!普通の巨人と動きが違う。", "예측하려 들지 마라. 발목을 끊어 넘어뜨리고 목덜미를 쳐라.": "予測しようとするな。足首を斬って倒し、うなじを狙え。", "네 발로 달려오는 놈도 있어. 서로 간격을 벌리지 마.": "四つ足で走ってくる奴もいる。お互い、間隔を空けないで。", "내 반의 누구도 헛되이 죽게 두지 않는다. 그렇게 만들어 보인다.": "俺の班の誰も、無駄死にはさせない。そうしてみせる。", "찾아야 할 사람이 있어. 방해하면 벤다.": "探さなきゃいけない人がいる。邪魔をするなら斬る。", "진형을 지킨다. 덤벼라!": "陣形を守る。かかってこい!", "이상해… 거인들 사이에 한 체, 사람을 쫓는 게 아니라 누군가를 찾고 있었어.": "おかしい…巨人の中に一体、人を追うんじゃなくて、誰かを探していた。", "지성을 가진 거인이다. 그리고 그 정체는 우리 안에 있다.": "知性を持つ巨人だ。そしてその正体は、我々の中にいる。", "쥐새끼를 잡을 덫을 놓는다. 무대는 벽 안, 스토헤스 구다.": "ネズミを捕まえる罠を仕掛ける。舞台は壁の中、ストヘス区だ。", "스토헤스 구. 조사병단은 여성형 거인으로 의심되는 헌병단 신병을 지하 통로로 유인한다.": "ストヘス区。調査兵団は、女型の巨人と疑われる憲兵団の新兵を地下通路へ誘い込む。", "애니… 같이 지하로 가 주기만 하면 돼. 그러면 네가 아니라고 믿을 수 있어.": "アニ…一緒に地下へ来てくれるだけでいい。そうすれば、君じゃないって信じられる。", "…아르민, 넌 왜 끝까지 나를 믿으려 했지? 미안. 난 네가 바라던 사람이 못 돼.": "…アルミン、どうして最後まで私を信じようとしたの?ごめん。私はあんたが望んだ人にはなれない。", "번개가 내리치고, 거리 한복판에 여성형 거인이 일어선다.": "稲妻が落ち、街の真ん中に女型の巨人が立ち上がる。", "망설이지 마. 싸우지 않으면 여기서 모두 죽어.": "ためらわないで。戦わなければ、ここでみんな死ぬ。", "…알아. 그래도 싸운다. 내 안의 거인으로!": "…分かってる。それでも戦う。俺の中の巨人で!", "애니… 왜 너야. 왜 하필 너냐고!": "アニ…なんでお前なんだ。なんで、よりによってお前なんだよ!", "애니. 더는 에렌에게 손대지 못하게 하겠어.": "アニ。もうエレンには手を出させない。", "애니, 네가 나쁜 사람이 아니길 끝까지 바랐어.": "アニ、君が悪い人じゃないことを、最後まで願っていたよ。", "거인의 힘으로 맞선다. 여기서 끝낸다!": "巨人の力で立ち向かう。ここで終わらせる!", "쓰러진 여성형 거인은 스스로를 단단한 결정 속에 가두었다.": "倒れた女型の巨人は、自らを硬い結晶の中に閉じ込めた。", "그리고 부서진 성벽 틈에서, 벽 속에 잠든 거인의 얼굴이 드러났다.": "そして崩れた壁の隙間から、壁の中で眠る巨人の顔が現れた。", "벽 안에… 거인이? 이 벽은 대체 무엇으로 만들어진 거지…": "壁の中に…巨人が?この壁はいったい何でできているんだ…", "적은 벽 안에도, 바다 건너에도 있다. 우리는 진실을 향해 나아간다.": "敵は壁の中にも、海の向こうにもいる。我々は真実へ向かって進む。", "스토헤스 전투 뒤, 월 로제 안쪽에 거인이 나타났다는 급보가 온다. 벽은 어디도 뚫리지 않았는데도.": "ストヘスの戦いの後、ウォール・ローゼの内側に巨人が現れたとの急報が届く。壁はどこも破られていないのに。", "무장 없이 대기하던 104기는 밤길을 달려 낡은 우트가르드 성으로 피한다. 달빛 아래, 움직일 리 없는 거인들이 성을 에워쌌다.": "武装もなく待機していた104期は、夜道を駆けて古びたウトガルド城へ逃げ込む。月明かりの下、動くはずのない巨人たちが城を取り囲んだ。", "말도 안 돼… 밤인데 왜 움직이는 거야!": "嘘だろ…夜なのに、なんで動いてるんだよ!", "탑을 지킨다! 가스와 칼날이 남아 있는 한, 한 마리도 올려보내지 마라!": "塔を守る!ガスと刃が残っている限り、一体も登らせるな!", "멀리 벽 위에서, 털로 덮인 거인이 돌을 집어 든다.": "遠く壁の上で、毛に覆われた巨人が石をつかみ上げる。", "밤에 움직이는 거인이라. 귀찮은 일만 늘어나는군.": "夜に動く巨人か。面倒ごとばかり増えるな。", "동이 틀 때까지 버틴다. 간다!": "夜が明けるまで持ちこたえる。行くぞ!", "…크리스타. 약속해. 이제부터는 네 진짜 이름으로 살아.": "…クリスタ。約束して。これからは、本当の名前で生きて。", "유미르는 거인이 되어 무너지는 탑을 지켰고, 새벽에 조사병단 본대가 도착했다.": "ユミルは巨人となって崩れる塔を守り、夜明けに調査兵団の本隊が到着した。", "살아남은 104기는 벽 위로 올라간다. 그리고 그 자리에서, 라이너가 입을 연다.": "生き残った104期は壁の上へ登る。そしてその場で、ライナーが口を開く。", "…5년 전 벽을 부순 건 우리다. 내가 갑옷 거인이고, 베르톨트가 초대형 거인이야.": "…5年前、壁を壊したのは俺たちだ。俺が鎧の巨人で、ベルトルトが超大型巨人だ。", "…너 지쳤구나, 라이너. 그런 말을 할 리가 없잖아.": "…お前、疲れてるんだよ、ライナー。そんなこと言うはずないだろ。", "물러서! 저 둘, 진심이야!": "下がって!あの二人、本気よ!", "번개가 벽 위를 갈랐다. 갑옷 거인과 초대형 거인이 다시 모습을 드러낸다.": "稲妻が壁の上を裂いた。鎧の巨人と超大型巨人が、再び姿を現す。", "라이너… 너희만은, 내 손으로 반드시 쓰러뜨린다.": "ライナー…お前らだけは、俺の手で必ず倒す。", "두 번 다시 빼앗기지 않아. 에렌을 돌려줘.": "二度と奪わせない。エレンを返して。", "전사인지 병사인지 이제 나도 모르겠다. 그래도 끝까지 책임은 진다.": "戦士なのか兵士なのか、もう俺にも分からない。それでも最後まで責任は取る。", "배신자… 여기서 반드시 쓰러뜨린다!": "裏切り者…ここで必ず倒す!", "갑옷 거인은 무릎을 꿇었지만, 벽 위에서 떨어진 초대형 거인의 열기가 모든 것을 삼켰다.": "鎧の巨人は膝をついたが、壁の上から落ちてきた超大型巨人の熱がすべてを飲み込んだ。", "빼앗긴 동료를 되찾는다. 전 병력 추격하라. 모든 것을 걸고 달려라!": "奪われた仲間を取り戻す。全兵力、追撃せよ。すべてを懸けて走れ!", "추격전 끝에 동료는 돌아왔다. 그리고 벽 안의 왕이 가짜였다는 사실이 드러난다. 다음 목표는 월 마리아, 시간시나다.": "追撃戦の末、仲間は戻った。そして壁の中の王が偽物だったことが明らかになる。次の目標はウォール・マリア、シガンシナだ。", "되찾은 동료, 그리고 드러난 사실. 벽 안의 왕은 가짜였고, 진짜 왕가는 레이스 가문이었다.": "取り戻した仲間、そして明らかになった事実。壁の中の王は偽物で、本当の王家はレイス家だった。", "지하 예배당이 무너지고, 당주 로드 레이스가 스스로 거인이 되었다. 너무 커서 일어서지도 못한 채, 열기를 뿜으며 오르부드 구로 다가온다.": "地下礼拝堂が崩れ、当主ロッド・レイスは自ら巨人になった。大きすぎて立ち上がることもできず、熱を吐きながらオルブド区へ迫る。", "성벽의 포로는 멈출 수 없다. 놈이 벽에 얼굴을 들이밀 때, 그때가 유일한 기회다.": "壁上の砲では止められない。奴が壁に顔を出す時、その時が唯一の機会だ。", "저도 싸우겠습니다. 이 벽의 진짜 여왕이 될 사람으로서.": "私も戦います。この壁の、本当の女王になる者として。", "…멋대로 해라. 대신 죽지 마라.": "…好きにしろ。ただし、死ぬな。", "케니… 당신은 대체 내게 뭐였던 거지.": "ケニー…あんたは、俺にとって何だったんだ。", "주변부터 정리하고, 저 거대한 놈을 쓰러뜨린다!": "周りから片付けて、あの巨大な奴を倒す!", "마지막 일격은 히스토리아의 칼이었다. 사람들은 벽 위의 그 모습을 보았고, 그녀는 여왕이 되었다.": "最後の一撃はヒストリアの刃だった。人々は壁の上のその姿を見て、彼女は女王になった。", "(리바이의 어깨를 툭 치며) …어때요! 저는 여왕이라고요!": "(リヴァイの肩をぽんと叩いて)…どうですか!私は女王ですよ!", "…너희들, 고맙다.": "…お前ら、ありがとうな。", "왕정은 바뀌었고, 새 무기가 만들어졌다. 다음 목표는 월 마리아. 시간시나 구다.": "王政は変わり、新しい武器が作られた。次の目標はウォール・マリア。シガンシナ区だ。", "월 마리아 탈환 작전. 조사병단은 밤을 달려 시간시나 구로 돌아왔다. 에렌의 집 지하실에 진실이 있다.": "ウォール・マリア奪還作戦。調査兵団は夜を駆け、シガンシナ区へ戻ってきた。エレンの家の地下室に真実がある。", "벽 뒤에 짐승 거인이 진을 쳤다. 놈이 던지는 돌을 피해 건물 뒤로 붙어라.": "壁の向こうに獣の巨人が陣を張った。奴の投げる石を避け、建物の陰に入れ。", "새 무기 뇌창이다! 갑옷 거인의 장갑도 이걸로는 뚫린다.": "新兵器、雷槍だ!鎧の巨人の装甲も、これなら貫ける。", "짐승은 내가 벤다. 그렇게 약속했다.": "獣は俺が斬る。そう約束した。", "초대형 거인은 내가 시간을 끌게. 그 틈을 노려 줘.": "超大型巨人は僕が時間を稼ぐ。その隙を狙って。", "돌아왔어. 내 집으로. 그 지하실로.": "帰ってきた。俺の家に。あの地下室に。", "이 세계는 잔혹해. 그래도… 아름다워.": "この世界は残酷だ。それでも…美しい。", "바다를 보러 가자고 약속했으니까. 내 몫은 여기서 시간을 버는 거야.": "海を見に行こうって約束したから。僕の役目は、ここで時間を稼ぐことだ。", "에르빈, 꿈은 내려놓고 죽어 줘. 짐승은 내가 벤다.": "エルヴィン、夢を諦めて死んでくれ。獣は俺が斬る。", "여기서 물러서면 돌아갈 곳이 없다. 전원 돌격!": "ここで退けば、帰る場所はない。全員、突撃!", "많은 병사가 돌아오지 못했다. 살아남은 사람들은 무너진 집의 지하실 문을 열었다.": "多くの兵士が帰らなかった。生き残った者たちは、崩れた家の地下室の扉を開けた。", "책 세 권과 사진 한 장. 벽 밖에서 인류는 멸망하지 않았고, 그 세계는 벽 안의 사람들을 악마라고 불렀다.": "三冊の本と一枚の写真。壁の外で人類は滅びておらず、その世界は壁の中の人々を悪魔と呼んでいた。", "바다야… 정말로 있었어.": "海だ…本当にあったんだ。", "저 바다 건너의 적을 전부 쓰러뜨리면… 우리는 자유로워질 수 있을까?": "あの海の向こうの敵を全部倒せば…俺たちは自由になれるのか?", "4년 뒤. 바다 건너의 대국 마레. 벽 밖에 있던 것은 자유가 아니라, 적이 된 세계였다.": "4年後。海の向こうの大国マーレ。壁の外にあったのは自由ではなく、敵となった世界だった。", "레벨리오 수용구의 축제 밤. 무대 아래에서 한 남자가 옛 동료와 마주 앉는다.": "レベリオ収容区の祭りの夜。舞台の下で、一人の男が昔の仲間と向かい合って座る。", "…에렌. 어떻게 여기에. 무엇을 하러 온 거지.": "…エレン。どうしてここに。何をしに来た。", "너와 같아, 라이너. 나도 멈출 수 없었어. 그저 앞으로 나아갈 뿐이야.": "お前と同じだよ、ライナー。俺も止まれなかった。ただ前へ進むだけだ。", "신호가 올랐다! 조사병단 전원 강하. 목표는 마레 전사대의 거인이다!": "信号が上がった!調査兵団、全員降下。目標はマーレ戦士隊の巨人だ!", "짐승은 내가 맡는다. 너희는 갑옷과 나머지를 눌러라.": "獣は俺が引き受ける。お前らは鎧と残りを抑えろ。", "나는 계속 나아간다. 적을 전부 쓰러뜨릴 때까지.": "俺は進み続ける。敵を全部倒すまで。", "이 힘을 물려받은 건 나야. 그 무게에서 도망치지 않겠어.": "この力を受け継いだのは僕だ。その重さから逃げない。", "에렌… 네 말이 맞다. 전부 내가 나빴어.": "エレン…お前の言う通りだ。全部、俺が悪かった。", "날이 밝기 전에 끝내고 비행선으로 돌아간다!": "夜が明ける前に終わらせて、飛行船に戻る!", "전원 비행선에 올라타! 철수한다!": "全員、飛行船に乗れ!撤退する!", "…이겼지만, 너무 많은 것을 부쉈어.": "…勝ったけど、あまりにも多くのものを壊した。", "이제 세계가 우리를 향해 올 거야. 그리고 그 끝에는…": "これから世界が僕たちに向かってくる。そしてその先には…", "레벨리오에서 돌아온 뒤, 에렌은 동료들과 갈라섰다. 그를 따르는 병사들이 섬의 실권을 쥔다.": "レベリオから戻った後、エレンは仲間たちと決別した。彼に従う兵士たちが島の実権を握る。", "그때 하늘에 비행선이 나타났다. 마레군이 시간시나 구를 직접 덮친 것이다.": "その時、空に飛行船が現れた。マーレ軍がシガンシナ区を直接襲ったのだ。", "에렌 예거… 이번에야말로 끝을 낸다.": "エレン・イェーガー…今度こそ終わらせる。", "지금은 편을 가를 때가 아니야. 저들을 막지 못하면 섬 전체가 끝나.": "今は敵味方を分けている場合じゃない。彼らを止められなければ、島全体が終わる。", "젠장, 또 이 거리냐. 좋아, 할 일은 하나지!": "くそ、またこの街かよ。いいさ、やることは一つだ!", "…다들 미안. 그래도 나는 멈추지 않아.": "…みんな、ごめん。それでも俺は止まらない。", "에렌, 너는 대체 어디까지 가 버리려는 거야.": "エレン、あなたはいったい、どこまで行ってしまうつもりなの。", "결정 속에서 4년. 눈을 떠 보니 세상이 끝나려 하고 있었어.": "結晶の中で4年。目を覚ましたら、世界が終わろうとしていた。", "시간시나를 세 번째로 내줄 수는 없다. 간다!": "シガンシナを三度も明け渡すわけにはいかない。行くぞ!", "싸움의 끝에서 에렌은 지크와 닿았고, '길'에서 시조의 힘을 손에 넣었다.": "戦いの果てにエレンはジークに触れ、「道」で始祖の力を手に入れた。", "섬을 두른 세 겹의 벽이 한꺼번에 무너져 내린다. 벽 속에 잠들어 있던 거인들이 눈을 뜬다.": "島を囲む三重の壁が一斉に崩れ落ちる。壁の中で眠っていた巨人たちが目を覚ます。", "에렌… 대체 무슨 짓을 하려는 거야…": "エレン…いったい何をするつもりなんだ…", "벽이 무너졌다. 벽 속에 잠들어 있던 수많은 초대형 거인이 깨어나 행진을 시작한다. 땅울림.": "壁が崩れた。壁の中で眠っていた無数の超大型巨人が目覚め、行進を始める。地鳴らしだ。", "이대로 두면 모든 것이 짓밟혀. 막아야 해… 우리가.": "このままでは、すべてが踏み潰される。止めなきゃ…僕たちが。", "어제는 적이었지만 오늘은 같은 편이다. 등을 맡기겠다.": "昨日は敵だったが、今日は味方だ。背中を預ける。", "…나도 간다. 이번엔 도망치지 않아.": "…私も行く。今度は逃げない。", "지켜야 할 약속이 하나 남아 있다. 그걸 끝내러 간다.": "守るべき約束が一つ残っている。それを終わらせに行く。", "에렌… 반드시 멈추게 하고, 데리고 돌아갈게.": "エレン…必ず止めて、連れて帰る。", "…아니, 이건 내가 바라던 자유가 아니야. 내 손으로 멈춘다.": "…いや、これは俺が望んだ自由じゃない。俺の手で止める。", "목도리를 감아 줘서 고마웠어. 이번엔 내가 끝낼게.": "マフラーを巻いてくれて、ありがとう。今度は私が終わらせる。", "말로 풀고 싶었어. 그래도 지금은 멈추는 게 먼저야, 에렌.": "話し合いで解決したかった。でも今は止めるのが先だ、エレン。", "약속은 지킨다. 지크, 네 목은 내 것이다.": "約束は守る。ジーク、お前の首は俺のものだ。", "아버지를 만나러 갈 거야. 그러려면 저걸 멈춰야 해.": "お父さんに会いに行く。そのためには、あれを止めないと。", "이번에야말로 사람을 구하는 쪽에 선다. 갑옷은 그러라고 있는 거다.": "今度こそ、人を救う側に立つ。鎧はそのためにあるんだ。", "행진의 선두를 끊는다. 한 체도 성벽에 닿게 하지 마라!": "行進の先頭を断つ。一体も壁に届かせるな!", "행진이 멈췄다. 초대형 거인들은 증기가 되어 흩어지고, 대지에 고요가 돌아왔다.": "行進が止まった。超大型巨人たちは蒸気となって散り、大地に静けさが戻った。", "끝났어… 이제 우리는 칼이 아니라 말로 세계와 마주해야 해.": "終わった…これから僕たちは、刃じゃなく言葉で世界と向き合わなきゃいけない。", "…다녀왔어. 이제, 편히 쉬어.": "…ただいま。もう、ゆっくり休んで。", "다들 보고 있었나. 이게 너희가 바친 심장이 닿은 곳이다.": "みんな、見ていたか。これが、お前らの捧げた心臓の行き着いた先だ。", "— 끝 —": "— 終わり —", "우클릭으로 와이어를 쏴라. 누르고 있으면 몸이 끌려간다. 건물에 걸고 날아!": "右クリックでワイヤーを撃て。押している間、体が引っ張られる。建物に掛けて飛べ!", "Space는 가스 분사다. 빠를수록 칼이 깊이 들어간다.": "スペースはガス噴射だ。速いほど刃が深く入る。", "표적 뒤로 돌아 목덜미의 표식을 좌클릭으로 베어라. 5체 전부다!": "標的の後ろへ回り、うなじの印を左クリックで斬れ。5体すべてだ!", "X는 쌍갈래 와이어, V는 회전 베기다. 몸으로 익혀라!": "Xは二股ワイヤー、Vは回転斬りだ。体で覚えろ!", "갑옷 거인이 쓰러졌어. 숨 돌릴 틈 없어, 다음!": "鎧の巨人が倒れた。休んでる暇はない、次!", "짐승 놈이 쓰러졌다. 돌 날아올 걱정은 덜었군.": "獣の野郎が倒れた。石が飛んでくる心配は減ったな。", "초대형 거인이… 쓰러졌어! 우리가 해낸 거야!": "超大型巨人が…倒れた!僕たちがやったんだ!", "스물여덟! 무지성은 전부 정리했다. 남은 건 큰 놈들뿐이야!": "28体!無垢の巨人は全部片付けた。残るはデカい奴らだけだ!", "열 마리째. 아직 칼을 쥘 힘은 남았겠지.": "十体目。まだ刃を握る力は残っているだろうな。", "좋아, 한 체 토벌! 그 기세야!": "よし、一体討伐!その調子だ!", "넘어졌어! 일어나기 전에 목덜미로 가!": "倒れた!起き上がる前に、うなじへ!", "무리하지 마! 초록 빛기둥 보급소에서 숨을 돌려!": "無理しないで!緑の光の補給所で息を整えて!", "저 번개는… 거인의 힘이야! 거인의 체력이 다하기 전에 끝내!": "あの稲妻は…巨人の力だ!巨人の体力が尽きる前に終わらせて!", "집이 통째로 무너졌어… 저 덩치들 근처에선 지붕도 믿지 마!": "家が丸ごと崩れた…あのデカブツの近くじゃ、屋根も信用するなよ!", "저 덩치는 한 번에 안 쓰러진다. 목덜미를 계속 쳐라. 70번이든 100번이든.": "あのデカブツは一度じゃ倒れない。うなじを斬り続けろ。70回でも100回でもだ。", "…네 칼, 내가 이어서 쓸게. 헛되게 하지 않아.": "…お前の刃、俺が引き継ぐ。無駄にはしない。"};
   Object.assign(JA_LINES, { "사냥꾼 마을에서 왔습니다! 고기를 실컷 먹으려면 땅부터 되찾아야 하니까요!": "狩人の村から来ました!お肉をお腹いっぱい食べるには、まず土地を取り戻さないと!", "무섭지만… 여기서 도망치면 평생 고기는 못 먹어요. 갑니다!": "怖いですけど…ここで逃げたら一生お肉は食べられません。行きます!", "숲에서 자랐으니까요. 어둠 속 발소리쯤은 다 들려요.": "森で育ちましたから。暗闇の足音くらい、全部聞こえます。", "돌아가면 다 같이 고기 먹어요. 그러니까 아무도 죽지 마세요.": "帰ったら、みんなでお肉を食べましょう。だから誰も死なないでください。", "빨리 끝내고 맛있는 거 먹으러 가요. 기다리는 사람이 있으니까.": "早く終わらせて、おいしいものを食べに行きましょう。待っている人がいますから。" });
-  var DIFF = { easy: true };
+  var DIFF = { easy: false };
   try {
-    const dv = localStorage.getItem("titan_diff");
+    const dv = localStorage.getItem("titan_diff2");
+    if (dv === "easy") DIFF.easy = true;
     if (dv === "normal" || dv === "hard") DIFF.easy = false;
     if (dv === "hard") DIFF.hard = true;
   } catch (e) {
@@ -34887,6 +35254,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   var CM = { land: 0, hurt: 0, vic: 0, wasG: true, vy: 0 };
   var FLY = { bank: 0, h: 0, spin: 1, dir: 1, was: "off", cd: 0, skid: 0, wasG: true, hv: 0 };
   function flyTick(dt) {
+    p70Tick(dt);
     if (shift.on || stage === 2 || RIDE.t) {
       FLY.bank = 0;
       FLY.spin = 1;
@@ -35080,7 +35448,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     const s = storySaveGet();
     if (!s) return;
     if (s.ch && CHARS[s.ch] && s.ch !== HEROKEY) {
-      HEROKEY = s.ch === "eren" ? "scout" : s.ch;
+      HEROKEY = s.ch === "eren" || s.ch === "sasha" ? "scout" : s.ch;
       try {
         localStorage.setItem("titan_char", HEROKEY);
       } catch (e) {
@@ -35135,6 +35503,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     document.addEventListener("keydown", key, true);
   }
   function storyStart(ci) {
+    if (STORY.on && ci === 7 && !HANGE.done) {
+      HANGE.done = true;
+      return void epiRun(EPI_HANGE, () => storyStart(7));
+    }
+    if (STORY.on && PART === 2 && ci >= 4 && HEROKEY === "sasha") {
+      HEROKEY = "scout";
+      try {
+        initHero();
+      } catch (e) {
+      }
+      msg("사샤의 이야기는 끝났다 — 남은 싸움은 미카사가 이어받는다", 3, "#ffe08a");
+    }
     if (ci === 0 && STORY.on && !REASON.shown) {
       REASON.shown = true;
       return void reasonShow(() => storyStart(0));
@@ -35504,7 +35884,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     return `${partPromo()}<div class="btns storyb">${s ? `<button data-cont="1">▶ 이어하기 <small>${esc(canon(CH[s.ci].name))} · ${esc(CHARS[s.ch] || "")} · ${d.getMonth() + 1}/${d.getDate()} 저장</small></button>` : ""}<button data-story="1">${s ? "처음부터" : "▶ 스토리 모드"} <small>대화와 함께 처음부터</small></button></div><div class="sub" style="margin:10px 0 4px;font-size:12px">— 챕터 자유 선택 —</div>`;
   };
   var storyBtnOld = () => `<div class="btns storyb"><button data-story="1">▶ 스토리 모드 <small>대화와 함께 처음부터</small></button></div><div class="sub" style="margin:10px 0 4px;font-size:12px">— 챕터 자유 선택 —</div>`;
-  var charBtns = () => `<div class="btns chars">${Object.keys(CHARS).filter((k) => k !== "eren").map((k) => `<button data-char="${k}" class="${k === HEROKEY ? "sel" : ""}">${PORTRAIT[k] ? `<img src="${PORTRAIT[k]}" alt="">` : ""}<span>${CHARS[k]}</span></button>`).join("")}</div>`;
+  var charBtns = () => `<div class="btns chars">${Object.keys(CHARS).filter((k) => k !== "eren" && k !== "sasha").map((k) => `<button data-char="${k}" class="${k === HEROKEY ? "sel" : ""}">${PORTRAIT[k] ? `<img src="${PORTRAIT[k]}" alt="">` : ""}<span>${CHARS[k]}</span></button>`).join("")}</div>`;
   var netPanel = () => voicePanel() + `<div class="netbox"><input id="netNick" maxlength="10" placeholder="닉네임" value="${NET.nick || ""}"><span class="btns"><button data-net="make">방 만들기</button></span><input id="netRoom" maxlength="12" placeholder="방 코드 입력" value="${NET.room || ""}"><span class="btns"><button data-net="join">입장</button></span><div id="netCode" style="display:${NET.room ? "block" : "none"}">방 코드 <b>${NET.room || ""}</b> <span class="btns"><button data-net="leave">나가기</button></span></div><div id="netStat">${netStatus()}</div></div>`;
   var CONTROLS2 = IS_TOUCH ? "" : `<table style="margin-top:6px"><tr><td>Tab · 마우스 휠</td><td>고정 부위 바꾸기 (거인을 조준하고 와이어를 쏘면 그 부위에 걸린다)</td></tr><tr><td>V</td><td>회전 베기 (주변 부위를 한꺼번에)</td></tr><tr><td>X</td><td>쌍갈래 와이어 (좌우에 하나씩 박고 그 사이로 날아간다)</td></tr><tr><td>치명타</td><td>빠른 속도(약 120km/h 이상)로 목덜미를 베면 피해 1.5배 · 맞지 않고 연달아 베면 피해가 점점 오른다</td></tr><tr><td>C</td><td>거인 올라타기 — 머리·어깨 근처에서 올라타 목덜미를 벤다 (흔들면 Space로 뛰어내리기)</td></tr><tr><td>H</td><td>동료 지령 — 가까운 거인을 동료 전원이 공격 (22초마다)</td></tr><tr><td>거점 · 구조</td><td>깃발 자리에 내려서면 포대·보급 거점 건설 / 초록 연기가 오른 거인을 잡으면 동료 합류</td></tr><tr><td>기습 · 훅 드라이브</td><td>체력이 가득한 거인의 목덜미 첫 일격 1.6배 / 잡히려는 순간 Z로 피하고 베면 1.8배</td></tr><tr><td>Z</td><td>부스터 대시 (가스 10 · 순간 가속, 잠깐 공격을 피한다)</td></tr><tr><td>B</td><td>칼날 교체 — 쓰러진 병사(푸른 빛기둥) 곁에 내려서면 장비를 회수한다</td></tr><tr><td>1 · 2 · 3</td><td>회복약 · 화염병(앞의 거인을 불태운다) · 보급통(가스·칼날 교체) — 동료 곁에 가면 보급을 받는다</td></tr><tr><td>G</td><td>결전의 신호 (게이지 100%)</td></tr><tr><td>T</td><td>거인화 / 아커만 각성</td></tr><tr><td>거인 격투</td><td>우클릭 주먹(연타 3번째는 어퍼컷) · S+우클릭 어퍼컷 · A/D+우클릭 훅<br>좌클릭 강타 · W+좌클릭 돌진 팔꿈치 · S+좌클릭 내려찍기(범위)<br>F 킥 · W+F 돌진 킥 · A/D+F 돌려차기 · S+F 하단 쓸기 · 연속 명중 시 콤보 피해 증가</td></tr><tr><td>거인 이동·특수</td><td>Shift 달리기 · C 점프(공중에서 좌클릭 급강하, F 날아차기) · E 집어던지기 · Q 물어뜯기(체력 회복)<br>어퍼컷으로 띄운 뒤 때리면 공중 콤보 · G 필살기(게이지 100%)</td></tr><tr><td>붙잡혔을 때</td><td>Space · 클릭 연타로 탈출</td></tr><tr><td>Enter</td><td>채팅</td></tr></table>`;
   var stageBtns = (label) => `<div class="btns">${CH.map((c, i) => `<button data-ch="${i}">${i === 0 && label ? label : c.name}</button>`).join("")}</div>`;
@@ -35516,7 +35896,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   var HEROKEY = "hero";
   try {
     const k = localStorage.getItem("titan_char");
-    if (/^(scout|levi|annie|reiner|sasha)$/.test(k || "")) HEROKEY = k;
+    if (/^(scout|levi|annie|reiner)$/.test(k || "")) HEROKEY = k;
   } catch (e) {
   }
   var CHARS = { eren: "에렌", scout: "미카사", hero: "아르민", sasha: "사샤", levi: "리바이", annie: "애니", reiner: "라이너" };
@@ -35690,7 +36070,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       DIFF.easy = b.dataset.diff === "easy";
       DIFF.hard = b.dataset.diff === "hard";
       try {
-        localStorage.setItem("titan_diff", b.dataset.diff);
+        localStorage.setItem("titan_diff2", b.dataset.diff);
       } catch (er) {
       }
       for (const x of panel.querySelectorAll("button[data-diff]")) x.classList.toggle("sel", x.dataset.diff === diffKey());
@@ -36322,6 +36702,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   }
   function wireUp() {
     input.wire = false;
+    if (stage !== 2 && hook.state === "att" && P.vel.lengthSq() > 400) {
+      P.vel.multiplyScalar(1.08);
+      P.vel.y += 4;
+      sfx("swish", 0.6);
+    }
     if (stage !== 2) hook.state = "off";
   }
   function actSlash() {
@@ -37076,8 +37461,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         }
       }
       if (AC) {
-        gasGain.gain.setTargetAtTime(boosting && stage !== 2 ? 0.22 : 0, AC.currentTime, 0.05);
-        windGain.gain.setTargetAtTime(Math.min(0.4, speedNow / 60 * 0.4), AC.currentTime, 0.1);
+        const gOn = boosting && stage !== 2;
+        if (gOn && !gasWas) sfx("burst");
+        gasWas = gOn;
+        gasGain.gain.setTargetAtTime(gOn ? 0.28 : 0, AC.currentTime, 0.04);
+        gasLow.gain.setTargetAtTime(gOn ? 0.2 : 0, AC.currentTime, 0.06);
+        windGain.gain.setTargetAtTime(Math.min(0.5, speedNow / 60 * 0.45), AC.currentTime, 0.1);
+        const rOn = stage !== 2 && !shift.on && (hook.state === "fly" || hook.state === "att");
+        reelO.frequency.setTargetAtTime(hook.state === "fly" ? 950 : 150 + Math.min(speedNow, 90) * 6, AC.currentTime, 0.05);
+        reelG.gain.setTargetAtTime(rOn ? hook.state === "fly" ? 0.05 : 0.028 : 0, AC.currentTime, 0.05);
       }
       shake = Math.max(0, shake - rdt * 1.8);
       skyDome.position.copy(camPos);
