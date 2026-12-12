@@ -102,7 +102,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   <div id="stick"><div id="knob"></div></div>
   <div class="tb" id="bWire">와이어</div><div class="tb" id="bGas">가스</div><div class="tb" id="bSlash">베기</div><div class="tb" id="bSpear">창</div><div class="tb" id="bRefill">보급</div><div class="tb" id="bPause">정지</div>
   <div class="tb2" id="bDash">대시</div><div class="tb2" id="bSpin">회전<br>베기</div><div class="tb2" id="bGun">총 12</div><div class="tb2" id="bMore">기술</div>
-  <div id="tmore"><div class="tm" data-k="KeyT">거인화</div><div class="tm" data-k="KeyX">쌍와이어<br>· 증기</div><div class="tm" data-k="KeyB">칼날<br>교체</div><div class="tm" data-k="Tab">부위<br>바꾸기</div><div class="tm" data-k="KeyC">거인 타기<br>· 점프</div><div class="tm" data-k="KeyH">동료<br>지령</div><div class="tm" data-k="KeyG">신호탄<br>· 필살기</div><div class="tm" data-k="KeyN">말</div><div class="tm" data-k="Digit1">회복약</div><div class="tm" data-k="Digit2">화염병</div><div class="tm" data-k="Digit3">보급통</div><div class="tm" data-k="KeyU">장비<br>강화</div><div class="tm" data-k="KeyE">던지기<br>(거인)</div><div class="tm" data-k="KeyQ">물기<br>(거인)</div><div class="tm" data-k="KeyK">무기<br>바꾸기</div><div class="tm" data-k="KeyM">음악<br>켜고 끄기</div><div class="tm" data-k="chat">채팅</div><div class="tm" data-k="x">닫기</div></div>
+  <div id="tmore"><div class="tm" data-k="KeyT">거인화</div><div class="tm" data-k="KeyX">쌍와이어<br>· 증기</div><div class="tm" data-k="KeyI">거인<br>탐지</div><div class="tm" data-k="KeyO">흘리기</div><div class="tm" data-k="KeyB">칼날<br>교체</div><div class="tm" data-k="Tab">부위<br>바꾸기</div><div class="tm" data-k="KeyC">거인 타기<br>· 점프</div><div class="tm" data-k="KeyH">동료<br>지령</div><div class="tm" data-k="KeyG">신호탄<br>· 필살기</div><div class="tm" data-k="KeyN">말</div><div class="tm" data-k="Digit1">회복약</div><div class="tm" data-k="Digit2">화염병</div><div class="tm" data-k="Digit3">보급통</div><div class="tm" data-k="KeyU">장비<br>강화</div><div class="tm" data-k="KeyE">던지기<br>(거인)</div><div class="tm" data-k="KeyQ">물기<br>(거인)</div><div class="tm" data-k="KeyK">무기<br>바꾸기</div><div class="tm" data-k="KeyM">음악<br>켜고 끄기</div><div class="tm" data-k="chat">채팅</div><div class="tm" data-k="x">닫기</div></div>
 </div>
 <div id="dlg"><div id="dlgP"></div><div id="dlgB"><b id="dlgN"></b><div id="dlgT"></div><i id="dlgH">Space · 클릭 ▶</i></div></div>
 <div id="overlay"><div id="panel"></div></div>
@@ -28903,7 +28903,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
           aimBone(A.sh, A.el, P.pos, 1);
           A.hand.getWorldPosition(tmpV2);
           if (tmpV2.distanceTo(P.pos) < 2.6 + 1.4 * s2) {
-            if (!shift.on && !P.held && stage !== 2) {
+            if (!shift.on && !P.held && stage !== 2 && !(PARRY.T > 0 && parryOk(t.g.position))) {
               P.held = t;
               P.esc = 0;
               t.eatT = 0;
@@ -29350,6 +29350,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   }
   function hurtPlayer(dmg, from, text) {
     if (time - P.lastHurt < 0.8) return;
+    if (PARRY.T > 0 && from && parryOk(from)) return;
     if (ABL("g") === "dodge" && !P.grounded) dmg *= 0.75;
     COMBO.n = 0;
     CM.hurt = 0.45;
@@ -31901,6 +31902,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     return null;
   }
   function p70Tick(dt) {
+    scanTick(dt);
     HOOK_RANGE = ABL("g") === "range" ? 170 : 130;
     if (running && !paused && stage === 1 && !shift.on) {
       if (ABL("g") === "regen" && P.grounded) P.gas = Math.min(100, P.gas + 3 * dt);
@@ -31988,6 +31990,122 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       FEAR.beat = 1.05 - FEAR.v * 0.55;
       sfx("heart", FEAR.v);
     }
+  }
+  var SCAN = { T: 0, cd: 0, el: null, tex: null };
+  function scanGlowTex() {
+    if (SCAN.tex) return SCAN.tex;
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.25, "rgba(255,255,255,.85)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, 64, 64);
+    SCAN.tex = new CanvasTexture(c);
+    return SCAN.tex;
+  }
+  function scanMark(t) {
+    t.scanS = [];
+    const add = (obj, col, sz) => {
+      const s = new Sprite(new SpriteMaterial({ map: scanGlowTex(), color: col, transparent: true, depthTest: false, depthWrite: false, blending: AdditiveBlending }));
+      s.renderOrder = 999;
+      s.userData.obj = obj;
+      s.userData.sz = sz;
+      scene.add(s);
+      t.scanS.push(s);
+    };
+    add(t.nape, 16771456, 3.2 * Math.min(t.s, 4));
+    for (const a of t.arms || []) if (a && a.hand) add(a.hand, 9101055, 1.8 * Math.min(t.s, 4));
+    for (const l of t.legs || []) if (l && l.foot) add(l.foot, 9101055, 1.8 * Math.min(t.s, 4));
+  }
+  function scanClear() {
+    for (const t of titans) if (t.scanS) {
+      for (const s of t.scanS) scene.remove(s);
+      t.scanS = null;
+    }
+    if (SCAN.el) SCAN.el.style.opacity = 0;
+  }
+  function scanStart() {
+    if (!running || paused || stage !== 1 || ended) return;
+    if (SCAN.cd > 0) return void msg(`거인 탐지는 ${Math.ceil(SCAN.cd)}초 뒤에 다시 쓸 수 있다`, 1);
+    SCAN.T = 7;
+    SCAN.cd = 16;
+    if (AC) try {
+      tone("sine", 660, 1320, 0.5, 0.18);
+      tone("sine", 990, 1980, 0.6, 0.1, 0.08);
+    } catch (e) {
+    }
+    if (!SCAN.el) {
+      SCAN.el = document.createElement("div");
+      SCAN.el.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at center,rgba(40,90,140,0) 50%,rgba(40,110,170,.35) 85%,rgba(20,60,110,.6))";
+      document.body.appendChild(SCAN.el);
+    }
+    SCAN.el.style.opacity = 1;
+    msg("거인 탐지! 빛나는 곳이 약점 — 금색은 목덜미, 파랑은 팔다리", 2.4, "#9fe8ff");
+  }
+  function scanTick(dt) {
+    if (PARRY.T > 0) PARRY.T -= dt;
+    if (PARRY.cd > 0) PARRY.cd -= dt;
+    if (SCAN.cd > 0) SCAN.cd -= dt;
+    if (SCAN.T <= 0) return;
+    SCAN.T -= dt;
+    if (SCAN.T <= 0 || !running || stage !== 1) {
+      SCAN.T = 0;
+      return void scanClear();
+    }
+    const pulse = 0.85 + 0.15 * Math.sin(time * 8);
+    for (const t of titans) {
+      if (t.kind === "ally" || t.dummy) continue;
+      if (t.dead || t.removed) {
+        if (t.scanS) {
+          for (const s of t.scanS) scene.remove(s);
+          t.scanS = null;
+        }
+        continue;
+      }
+      if (!t.scanS) scanMark(t);
+      for (const s of t.scanS) {
+        s.userData.obj.getWorldPosition(s.position);
+        const k = s.userData.sz * pulse;
+        s.scale.set(k, k, 1);
+      }
+    }
+  }
+  var PARRY = { T: 0, cd: 0 };
+  function parryStart() {
+    if (!running || paused || stage !== 1 || ended || shift.on || P.held) return;
+    if (PARRY.cd > 0) return;
+    PARRY.T = 0.7;
+    PARRY.cd = 2.5;
+    sfx("swap", 0.7);
+    for (let i = 0; i < 8; i++) puff(tmpV.set(P.pos.x + Math.cos(i * 0.8) * 1.4, P.pos.y, P.pos.z + Math.sin(i * 0.8) * 1.4), 0.7, 0.35, 0.5, 10079487, 0.8, 0.4);
+    msg("흘리기 자세!", 0.6, "#9fe8ff");
+  }
+  function parryOk(from) {
+    let best = null, bd = 40;
+    for (const t of titans) {
+      if (t.dead || t.removed || t.kind === "ally") continue;
+      const d = Math.hypot(t.g.position.x - from.x, t.g.position.z - from.z);
+      if (d < bd) bd = d, best = t;
+    }
+    PARRY.T = 0;
+    PARRY.cd = 0.5;
+    P.lastHurt = time;
+    hitStop = Math.max(hitStop, 0.3);
+    hitFlash(0.45);
+    shake = Math.max(shake, 0.9);
+    sfx("clank", 1);
+    sfx("crit", 0.8);
+    buzz(60);
+    if (best) {
+      best.stun = Math.max(best.stun, isSpecial(best) ? 1.3 : 2.6);
+      best.grabT = -1;
+      best.nape.getWorldPosition(tmpV);
+      for (let i = 0; i < 8; i++) puff(tmpV, 1.4 * Math.min(best.s, 2), 0.6, 2, 10079487, 0.9, 0.8);
+    }
+    msg("흘리기 성공! 거인이 비틀거린다 — 지금 목덜미를!", 1.6, "#8dff9a");
+    return true;
   }
   var hitFlashEl = null;
   function hitFlash(a) {
@@ -36888,6 +37006,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       cycleLock(e.shiftKey ? -1 : 1);
       return;
     }
+    if (e.code === "KeyI") scanStart();
+    if (e.code === "KeyO") parryStart();
     if (e.code === "KeyV") spinSlash();
     if (e.code === "KeyX") shift.on ? shiftSteam() : fireHookDual();
     if (e.code === "KeyZ") boostDash();
