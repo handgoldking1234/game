@@ -28231,8 +28231,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     if (DIFF.hard) dmg *= 0.7;
     else if (!DIFF.easy) dmg *= 0.85;
     if (t.armor || t.boss || t.kind === "colossal" || t.kind === "thrower" || t.kind === "runner") dmg *= 0.55;
+    if (!bySpear && ABL("b") === "thunder" && Math.random() < 0.25) {
+      t.stun = Math.max(t.stun, isSpecial(t) ? 0.8 : 1.6);
+      sfx("crit", 0.7);
+      t.nape.getWorldPosition(tmpV);
+      for (let i = 0; i < 5; i++) puff(tmpV, 1.2 * Math.min(t.s, 2), 0.4, 2, 10079487, 0.9, 0.6);
+    }
+    if (!bySpear && ABL("b") === "fire") t.burn = 3;
+    if (!bySpear && ABL("b") === "frost") t.slowT = 4;
     if (t.armor && !bySpear && t.stun <= 0) {
-      dmg *= 0.25;
+      dmg *= ABL("b") === "steel" ? 0.5 : 0.25;
       sfx("clank");
       if (!(time - t.armMsg < 4)) {
         t.armMsg = time;
@@ -28308,6 +28316,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     msg((t.kind === "colossal" ? "\uCD08\uB300\uD615 \uAC70\uC778 \uD1A0\uBC8C!" : t.kind === "abnormal" ? "\uAE30\uD589\uC885 \uD1A0\uBC8C!" : t.kind === "runner" ? "\uC9C8\uC8FC \uAC70\uC778 \uD1A0\uBC8C!" : t.kind === "thrower" ? "\uD22C\uCC99 \uAC70\uC778 \uD1A0\uBC8C!" : "\uD1A0\uBC8C!") + ` +${pts}`, 1.4, "#ffd28a");
     sfx("kill");
     sfx("boomkill");
+    if (ABL("b") === "life" && P.hp > 0) P.hp = Math.min(100, P.hp + 8);
     hitFlash(0.5);
     camera.fov -= 9;
     hitStop = 0.26;
@@ -29202,6 +29211,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   }
   function hurtPlayer(dmg, from, text) {
     if (time - P.lastHurt < 0.8) return;
+    if (ABL("g") === "dodge" && !P.grounded) dmg *= 0.75;
     COMBO.n = 0;
     CM.hurt = 0.45;
     if (shift.on) {
@@ -29281,11 +29291,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       if (t.dead || t.kind === "ally") continue;
       const s2 = t.s;
       t.nape.getWorldPosition(tmpV);
-      if (tmpV.distanceTo(P.pos) < (DIFF.easy ? 4.4 : DIFF.hard ? 2.9 : 3.2) + 1.3 * s2) {
+      if (tmpV.distanceTo(P.pos) < ((DIFF.easy ? 4.4 : DIFF.hard ? 2.9 : 3.2) + 1.3 * s2) * (ABL("b") === "whirl" ? 1.25 : 1)) {
         const fx = Math.sin(t.yaw), fz = Math.cos(t.yaw), hx = P.pos.x - tmpV.x, hz = P.pos.z - tmpV.z, hl = Math.hypot(hx, hz) || 1;
         if ((fx * hx + fz * hz) / hl < 0.35 || P.pos.y > tmpV.y + 1.5 * s2) {
           hit = true;
-          damageTitan(t, clamp2(speed * 3.6 * 1.4 * (DIFF.easy ? 1.15 : 1), DIFF.easy ? 40 : 15, DIFF.easy ? 210 : 170) * DMG() * (crit ? 1.5 : 1) * (1 + Math.min(COMBO.n, 5) * 0.08) * (CORPS.drive > 0 ? 1.8 : 1) * (t.nhp >= t.nhpMax && !t.boss ? 1.6 : 1) * (RIDE.t === t ? 1.4 : 1), RIDE.t === t ? Math.max(speed, 26) : speed);
+          damageTitan(t, clamp2(speed * 3.6 * 1.4 * (DIFF.easy ? 1.15 : 1), DIFF.easy ? 40 : 15, DIFF.easy ? 210 : 170) * DMG() * (crit ? 1.5 : 1) * (1 + Math.min(COMBO.n, 5) * (ABL("b") === "combo" ? 0.16 : 0.08)) * (ABL("b") === "hunter" && isSpecial(t) ? 1.3 : 1) * (CORPS.drive > 0 ? 1.8 : 1) * (t.nhp >= t.nhpMax && !t.boss ? 1.6 : 1) * (RIDE.t === t ? 1.4 : 1), RIDE.t === t ? Math.max(speed, 26) : speed);
           if (CORPS.drive > 0) {
             CORPS.drive = 0;
             stamp("훅 드라이브!");
@@ -29343,7 +29353,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       if (hit) break;
     }
     if (hit) {
-      P.blade = Math.max(0, P.blade - (DIFF.easy ? 15 : DIFF.hard ? 30 : 24) * (1 - 0.05 * (CORPS.durLv | 0)));
+      P.blade = Math.max(0, P.blade - (DIFF.easy ? 15 : DIFF.hard ? 30 : 24) * (1 - 0.03 * (CORPS.durLv | 0)) * (ABL("b") === "steel" ? 0.6 : 1));
       sfx("hit");
       sfx("cut", clamp2(0.55 + speed / 60, 0.55, 1.2));
       hitStop = Math.max(hitStop, 0.075);
@@ -29516,8 +29526,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       const d = tmpV2.copy(aW).sub(P.pos), dist = d.length();
       if (dist > 1.5) {
         d.divideScalar(dist);
-        acc.addScaledVector(d, P.gas > 0 ? 50 * (1 + 0.03 * (CORPS.wireLv | 0)) : 16);
-        if (P.gas > 0) P.gas -= 2.2 * dt * (1 - 0.04 * (CORPS.gasLv | 0));
+        acc.addScaledVector(d, P.gas > 0 ? 50 * (1 + 0.03 * (CORPS.wireLv | 0)) * (ABL("g") === "reel" ? 1.3 : 1) : 16);
+        if (P.gas > 0) P.gas -= 2.2 * dt * (1 - 0.03 * (CORPS.gasLv | 0)) * (ABL("g") === "valve" ? 0.7 : 1);
         hook.len = Math.min(hook.len, dist);
       }
     }
@@ -29527,8 +29537,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       if (P.grounded) tmpDir.y = Math.max(tmpDir.y, 0.75);
       tmpDir.y += 0.15;
       tmpDir.normalize();
-      acc.addScaledVector(tmpDir, 38);
-      P.gas -= 11 * dt * (1 - 0.04 * (CORPS.gasLv | 0));
+      acc.addScaledVector(tmpDir, ABL("g") === "gale" ? 48 : 38);
+      P.gas -= 11 * dt * (1 - 0.03 * (CORPS.gasLv | 0)) * (ABL("g") === "valve" ? 0.7 : 1);
     }
     if (P.grounded && !attached && !boosting) {
       P.vel.x = lerp2(P.vel.x, mv.x * GSPD(), Math.min(1, dt * (FLY.skid > 0 ? 2 : HORSE.on ? 4.5 : 10)));
@@ -29538,7 +29548,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     P.vel.addScaledVector(acc, dt);
     P.vel.multiplyScalar(1 - 0.1 * dt);
     const sp = P.vel.length();
-    if (sp > 98) P.vel.multiplyScalar(98 / sp);
+    const vmax = ABL("g") === "speed" ? 118 : 98;
+    if (sp > vmax) P.vel.multiplyScalar(vmax / sp);
     P.pos.addScaledVector(P.vel, dt);
     if (hook.state === "att") {
       anchorWorld(aW);
@@ -29648,7 +29659,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     } else {
       anchorWorld(aW);
       if (hook.state === "fly") {
-        const d = tmpV2.copy(aW).sub(hook.tipPos), dl = d.length(), step = 300 * dt;
+        const d = tmpV2.copy(aW).sub(hook.tipPos), dl = d.length(), step = (ABL("g") === "reel" ? 420 : 300) * dt;
         if (dl <= step) {
           hook.state = "att";
           if (hook.dual) {
@@ -29991,7 +30002,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   var shift = { on: false, t: null, T: 0, cd: 0, awake: 0 };
   // 캐릭터별 거인 형태 (미카사·리바이는 거인이 될 수 없어 '아커만 각성'을 쓴다)
   var SHIFT_FORM = { eren: { v: null, h: 15, n: "진격의 거인" }, annie: { v: "ftitan", h: 14, n: "여성형 거인" }, reiner: { v: "steel", h: 15, n: "갑옷 거인" }, hero: { v: "colossal2", h: 60, n: "초대형 거인" } };
-  var DMG = () => (shift.awake > 0 ? 1.8 : 1) * (P.sigT > 0 ? 1.6 : 1) * (1 + Math.min(10, CORPS.lv) * 0.03 + Math.min(20, CORPS.friend) * 0.01);
+  var DMG = () => (shift.awake > 0 ? 1.8 : 1) * (P.sigT > 0 ? 1.6 : 1) * (1 + Math.min(20, CORPS.lv) * 0.03 + Math.min(20, CORPS.friend) * 0.01);
   var shiftDummy = { g: { position: new Vector3() }, H: 10, dodge: 0, dead: true, hard: 0, hp: 100 };
   function startShift() {
     if (stage === 2 || !stage || shift.on || ended || !running) return;
@@ -30977,6 +30988,34 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     return null;
   }
   function p70Tick(dt) {
+    HOOK_RANGE = ABL("g") === "range" ? 170 : 130;
+    if (running && !paused && stage === 1 && !shift.on) {
+      if (ABL("g") === "regen" && P.grounded) P.gas = Math.min(100, P.gas + 3 * dt);
+      if (ABL("g") === "mend" && P.hp > 0 && P.hp < 100 && time - P.lastHurt > 5) P.hp = Math.min(100, P.hp + 2 * dt);
+      for (const t of titans) {
+        if (t.slowT > 0 && !t.dead) {
+          if (!t.sp0) t.sp0 = t.speed;
+          t.speed = t.sp0 * 0.5;
+          t.slowT -= dt;
+          if (Math.random() < dt * 6) {
+            t.nape.getWorldPosition(tmpV);
+            puff(tmpV, 1 * Math.min(t.s, 2), 0.5, 1.5, 12118015, 0.8, 0.6);
+          }
+        } else if (t.sp0) {
+          t.speed = t.sp0;
+          t.sp0 = 0;
+        }
+      }
+    }
+    if (running && !paused && stage === 1) for (const t of titans) if (t.burn > 0 && !t.dead) {
+      t.burn -= dt;
+      t.nhp -= 12 * dt;
+      if (Math.random() < dt * 10) {
+        t.nape.getWorldPosition(tmpV);
+        puff(tmpV, 1.1 * Math.min(t.s, 2), 0.5, 2, 16740400, 0.85, 0.6);
+      }
+      if (t.nhp <= 0) killTitan(t, 10, true);
+    }
     if (!FEAR.el) {
       FEAR.el = document.createElement("div");
       FEAR.el.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(70,0,0,.55) 78%,rgba(20,0,0,.9))";
@@ -31687,28 +31726,50 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       hurtPlayer(10, t.g.position, "거인에게 떨쳐졌다!");
     }
   }
-  var CORPS = { lv: 0, mat: 0, friend: 0, cmdCd: 0, drive: 0, bases: [], rescue: null, rescueCd: 40, got: 0 };
+  var CORPS = { lv: 0, mat: 0, friend: 0, cmdCd: 0, drive: 0, bases: [], rescue: null, rescueCd: 40, got: 0, ab: { b: "", g: "" }, own: [] };
   try {
     const sv = JSON.parse(localStorage.getItem("titan_corps") || "{}");
-    CORPS.lv = Math.min(10, sv.lv | 0);
-    CORPS.gasLv = Math.min(10, sv.gasLv | 0);
-    CORPS.wireLv = Math.min(10, sv.wireLv | 0);
-    CORPS.durLv = Math.min(10, sv.durLv | 0);
+    CORPS.lv = Math.min(20, sv.lv | 0);
+    CORPS.gasLv = Math.min(20, sv.gasLv | 0);
+    CORPS.wireLv = Math.min(20, sv.wireLv | 0);
+    CORPS.durLv = Math.min(20, sv.durLv | 0);
     CORPS.horseLv = Math.min(10, sv.horseLv | 0);
+    CORPS.ab = Object.assign({ b: "", g: "" }, sv.ab || {});
+    CORPS.own = Array.isArray(sv.own) ? sv.own : [];
     CORPS.mat = sv.mat | 0;
     CORPS.friend = Math.min(20, sv.friend | 0);
   } catch (e) {
   }
   function corpsSave() {
     try {
-      localStorage.setItem("titan_corps", JSON.stringify({ lv: CORPS.lv, mat: CORPS.mat, friend: CORPS.friend, gasLv: CORPS.gasLv, wireLv: CORPS.wireLv, durLv: CORPS.durLv, horseLv: CORPS.horseLv }));
+      localStorage.setItem("titan_corps", JSON.stringify({ lv: CORPS.lv, mat: CORPS.mat, friend: CORPS.friend, gasLv: CORPS.gasLv, wireLv: CORPS.wireLv, durLv: CORPS.durLv, horseLv: CORPS.horseLv, ab: CORPS.ab, own: CORPS.own }));
     } catch (e) {
     }
   }
+  var ABL = (s) => CORPS.ab && CORPS.ab[s] || "";
+  var ABL_LIST = [
+    ["b", "fire", "불꽃 칼날", "벤 거인이 3초 동안 타며 체력이 줄어든다"],
+    ["b", "thunder", "천둥 칼날", "벨 때 4번에 1번꼴로 거인이 잠깐 멈춘다"],
+    ["b", "steel", "강철 칼날", "칼날이 덜 닳고 갑옷에 덜 튕긴다"],
+    ["b", "life", "생명 칼날", "거인을 쓰러뜨릴 때마다 체력 8 회복"],
+    ["b", "whirl", "회오리 칼날", "베는 범위가 25% 넓어진다"],
+    ["b", "hunter", "사냥꾼 칼날", "특수 거인(갑옷·짐승·초대형 등)에게 피해 30% 증가"],
+    ["b", "combo", "연속 베기", "연속으로 벨수록 피해가 두 배로 빨리 오른다"],
+    ["b", "frost", "얼음 칼날", "벤 거인이 4초 동안 절반 속도로 느려진다"],
+    ["g", "gale", "질풍 가스", "가스로 날 때 더 세게 밀어 준다"],
+    ["g", "reel", "빠른 감기", "와이어가 더 빨리 날아가고 더 세게 당긴다"],
+    ["g", "valve", "절약 밸브", "가스를 30% 덜 쓴다"],
+    ["g", "dodge", "가벼운 몸", "공중에 있을 때 받는 피해 25% 감소"],
+    ["g", "range", "긴 와이어", "와이어가 30% 더 멀리 닿는다"],
+    ["g", "regen", "가스 재생", "땅이나 지붕에 서 있으면 가스가 조금씩 찬다"],
+    ["g", "speed", "속도광", "최고 속도가 20% 빨라진다"],
+    ["g", "mend", "응급 처치", "5초 동안 안 맞으면 체력이 천천히 찬다"]
+  ];
+  var ABL_COST = 30;
   var UPG_LIST = [
     ["lv", "칼날", (l) => `베는 힘 +${l * 3}%`],
-    ["durLv", "칼날 내구", (l) => `칼날이 ${l * 5}% 덜 닳는다`],
-    ["gasLv", "가스통", (l) => `가스를 ${l * 4}% 덜 쓴다`],
+    ["durLv", "칼날 내구", (l) => `칼날이 ${l * 3}% 덜 닳는다`],
+    ["gasLv", "가스통", (l) => `가스를 ${l * 3}% 덜 쓴다`],
     ["wireLv", "와이어", (l) => `당기는 힘 +${l * 3}%`],
     ["horseLv", "말", (l) => l ? `갑옷 말 · 빠르기 +${l * 4}%` : "보통 말"]
   ];
@@ -31718,9 +31779,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     const el = $("upg");
     if (!el) return;
     el.innerHTML = `<div style="font-size:19px;font-weight:800;margin-bottom:4px">장비 강화</div><div style="font-size:13px;opacity:.8;margin-bottom:10px">가진 재료 <b style="color:#ffd27a">${CORPS.mat}</b>개 · 거인을 쓰러뜨리면 재료를 얻는다</div>` + UPG_LIST.map((u) => {
-      const l = CORPS[u[0]] | 0, c = upgCost(u[0]), ok = l < 10 && CORPS.mat >= c;
-      return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(217,183,122,.3)"><div style="flex:1;min-width:0"><div style="font-weight:800">${u[1]} <span style="color:#ffd27a">Lv.${l}</span></div><div style="font-size:12px;opacity:.8">${u[2](l)}${l < 10 ? " → " + u[2](l + 1) : " (최고)"}</div></div><button data-upg="${u[0]}" ${ok ? "" : "disabled"} style="padding:8px 12px;border-radius:8px;border:0;background:${ok ? "#b4522a" : "#4a3a2c"};color:#fff;font-weight:800;cursor:${ok ? "pointer" : "default"};opacity:${ok ? 1 : 0.55};white-space:nowrap">${l >= 10 ? "최고" : "강화 · 재료 " + c}</button></div>`;
-    }).join("") + `<button data-upg="x" style="margin-top:12px;width:100%;padding:9px;border-radius:8px;border:1px solid #d9b77a;background:#3a2a1c;color:#ffe9c4;font-weight:800;cursor:pointer">닫기 (U)</button>`;
+      const mx = u[0] === "horseLv" ? 10 : 20, l = CORPS[u[0]] | 0, c = upgCost(u[0]), ok = l < mx && CORPS.mat >= c;
+      return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(217,183,122,.3)"><div style="flex:1;min-width:0"><div style="font-weight:800">${u[1]} <span style="color:#ffd27a">Lv.${l}</span></div><div style="font-size:12px;opacity:.8">${u[2](l)}${l < mx ? " → " + u[2](l + 1) : " (최고)"}</div></div><button data-upg="${u[0]}" ${ok ? "" : "disabled"} style="padding:8px 12px;border-radius:8px;border:0;background:${ok ? "#b4522a" : "#4a3a2c"};color:#fff;font-weight:800;cursor:${ok ? "pointer" : "default"};opacity:${ok ? 1 : 0.55};white-space:nowrap">${l >= mx ? "최고" : "강화 · 재료 " + c}</button></div>`;
+    }).join("") + ["b", "g"].map((sl) => `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(217,183,122,.5);font-weight:800">${sl === "b" ? "칼날 능력" : "기동장치 능력"} <span style="font-size:12px;font-weight:600;opacity:.75">· 하나만 장착 · 처음 열 때 재료 ${ABL_COST}</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">` + ABL_LIST.filter((a) => a[0] === sl).map((a) => {
+      const own = CORPS.own.includes(a[1]), on = ABL(sl) === a[1], can = own || CORPS.mat >= ABL_COST;
+      return `<button data-upg="ab:${a[0]}:${a[1]}" ${can ? "" : "disabled"} style="text-align:left;padding:7px 8px;border-radius:8px;border:1px solid ${on ? "#ffd27a" : "rgba(217,183,122,.4)"};background:${on ? "#6a3a1c" : "#2c2016"};color:#ffe9c4;cursor:${can ? "pointer" : "default"};opacity:${can ? 1 : 0.5}"><div style="font-weight:800;font-size:13px">${on ? "✔ " : ""}${a[2]}</div><div style="font-size:11px;opacity:.8">${a[3]}</div><div style="font-size:11px;color:#ffd27a">${on ? "장착 중" : own ? "눌러서 장착" : "열기 · 재료 " + ABL_COST}</div></button>`;
+    }).join("") + "</div>").join("") + `<button data-upg="x" style="margin-top:12px;width:100%;padding:9px;border-radius:8px;border:1px solid #d9b77a;background:#3a2a1c;color:#ffe9c4;font-weight:800;cursor:pointer">닫기 (U)</button>`;
   }
   function upgToggle() {
     if (UPG.on) {
@@ -31748,14 +31812,26 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     }
     const el = document.createElement("div");
     el.id = "upg";
-    el.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:min(420px,92vw);box-sizing:border-box;padding:16px;border-radius:14px;background:rgba(24,17,10,.95);border:1px solid #d9b77a;color:#ffe9c4";
+    el.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:min(460px,94vw);max-height:92vh;overflow-y:auto;box-sizing:border-box;padding:16px;border-radius:14px;background:rgba(24,17,10,.95);border:1px solid #d9b77a;color:#ffe9c4";
     el.onclick = (ev) => {
       const b = ev.target.closest("button[data-upg]");
       if (!b || b.disabled) return;
       const k = b.dataset.upg;
       if (k === "x") return void upgToggle();
+      if (k.startsWith("ab:")) {
+        const [, sl, id] = k.split(":");
+        if (!CORPS.own.includes(id)) {
+          if (CORPS.mat < ABL_COST) return;
+          CORPS.mat -= ABL_COST;
+          CORPS.own.push(id);
+        }
+        CORPS.ab[sl] = CORPS.ab[sl] === id ? "" : id;
+        corpsSave();
+        sfx("refill", 0.6);
+        return void upgDraw();
+      }
       const c = upgCost(k);
-      if ((CORPS[k] | 0) >= 10 || CORPS.mat < c) return;
+      if ((CORPS[k] | 0) >= (k === "horseLv" ? 10 : 20) || CORPS.mat < c) return;
       CORPS.mat -= c;
       CORPS[k] = (CORPS[k] | 0) + 1;
       CORPS.tip = false;
