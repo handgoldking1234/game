@@ -28107,7 +28107,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       GIANTS.forEach((n, i) => MODELS.g[n] = arr[i]);
       MODELS.giant = MODELS.g.muscle;
       MODELS.hero = arr[arr.length - 1];
-    });
+    }).then(() => Promise.all(["m_erenc", "m_founding"].map((id) => p(id).catch(() => null))).then(fixTextures).then((a) => {
+      // 3부 보스 모델: 빨간 에렌 초대형 거인(그 언덕의 나무), 시조의 거인 등뼈(기나긴 꿈)
+      if (a[0]) MODELS.g.erenc = a[0];
+      if (a[1]) {
+        MODELS.founding = a[1];
+        a[1].scene.traverse((o) => {
+          if (o.isMesh) o.castShadow = true;
+        });
+      }
+    }));
   }
   var _q2 = new Quaternion();
   var _sc = new Vector3();
@@ -30839,7 +30848,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   function finStart() {
     FIN.ph = 1;
     const a = Math.atan2(P.pos.x, P.pos.z) + Math.PI, x = P.pos.x + Math.sin(a) * 95, z = P.pos.z + Math.cos(a) * 95;
-    const t = addTitan(makeTitan(55, "abnormal", "ally"), x, z, a + Math.PI);
+    const t = addTitan(makeTitan(55, "abnormal", MODELS.g.erenc ? "erenc" : "ally"), x, z, a + Math.PI);
     t.ename = "진격의 거인 (에렌)";
     t.mis = true;
     t.stun = 9999;
@@ -32332,6 +32341,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     if (CUT.col && CUT.col.g.parent) CUT.col.g.parent.remove(CUT.col.g);
     if (CUT.wt && CUT.wt.g.parent) CUT.wt.g.parent.remove(CUT.wt.g);
     const t = addTitan(makeTitan(chapter !== FALL && CH[chapter].bossH || 60, "colossal"), WT_X, -140, 0);
+    if (CH[chapter].bossFound && MODELS.founding) {
+      // 기나긴 꿈: 사람 모양 대신 거대한 등뼈(시조의 거인)가 기어 온다. 목덜미 표식은 보이게 둔다
+      t.model.traverse((o) => {
+        if (o.isSkinnedMesh) o.visible = false;
+      });
+      const fd = MODELS.founding.scene.clone();
+      fd.scale.setScalar(t.H);
+      fd.rotation.y = Math.PI;
+      t.g.add(fd);
+      t.found = fd;
+      t.nape.visible = true;
+      t.nape.scale.setScalar(2.2);
+    }
     t.mode = "hunt";
     t.nhpMax = t.nhp = 14e3;
     t.boss = true;
@@ -34007,7 +34029,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       cp(3, { name: "CHAPTER 5 · 날개 달린 턱", desc: "날아온 턱 거인의 등까지 날아가 동료를 구하라", map: "bone", obj: "extract", scouts: 4, rush: 0.8, sky: RED, elites: [{ wave: 1, kind: "armor", name: "역대 갑옷 거인", hp: 2.5 }], intro: "등장: 역대 거인 · 역대 갑옷 거인(정예) — 다 정리하면 노란 빛기둥에 턱 거인이 내려온다", story: "추락하는 동료들 위로, 커다란 날개가 펼쳐졌다. 새처럼 날아오른 <b>턱 거인</b>이다.<br>쓰러진 동료들을 등에 태우고 다시 날아오를 때까지, 길을 열어라.", waves: [{ n: 4, pool: PA, ab: 0.55 }, { n: 4, pool: PA, ab: 0.6 }] }),
       cp(3, { name: "CHAPTER 6 · 초대형의 그림자", desc: "되살아난 초대형 거인을 쓰러뜨려라", map: "bone", scouts: 4, rush: 0.8, col60: true, bossH: 60, bossHp: 5200, bossName: "복제 초대형 거인", sky: RED, intro: "등장: 복제 초대형 거인(60m) — 증기를 조심하며 목덜미를 노려라", story: "등뼈 끝에서 낯익은 그림자가 일어섰다. 아르민의 것과 똑같은 <b>초대형 거인</b>.<br>미카사와 코니, 애니가 칼을 고쳐 쥔다.<br><i>애니: \"저건 껍데기야. 진짜는 우리가 지킨다.\"</i>", waves: [{ n: 3, pool: PA, ab: 0.55 }, { n: 3, pool: PA, ab: 0.6 }] }),
       cp(3, { name: "CHAPTER 7 · 짐승의 목덜미", desc: "짐승 거인을 끌어내 약속을 지켜라", map: "bone", scouts: 4, rush: 0.8, sky: RED, arty: 8, elites: [{ wave: 1, kind: "thrower", name: "짐승 거인 (지크)", hp: 10, s: 1.3, tip: "바위를 던진다 — 기둥 뒤로 숨으며 다가가 목덜미를 베어라" }], intro: "등장: 짐승 거인(지크, 정예) · 역대 거인 — 짐승 거인을 쓰러뜨려야 행진이 흔들린다", story: "시조의 거인 안, 행진을 움직이는 또 하나의 열쇠. 등뼈 위에 <b>짐승 거인</b>이 모습을 드러냈다.<br><i>리바이: \"…오래 기다렸다. 약속은 지킨다.\"</i>", waves: [{ n: 4, pool: PA, ab: 0.55 }, { n: 4, pool: PA, ab: 0.6 }] }),
-      cp(3, { name: "CHAPTER 8 · 기나긴 꿈", desc: "시조의 거인을 쓰러뜨려 행진을 멈춰라", map: "bone", scouts: 4, rush: 0.8, col60: true, bossH: 110, bossHp: 9000, bossName: "시조의 거인 (에렌)", sky: RED, arty: 11, intro: "등장: 시조의 거인(110m) — 발목을 베어 넘어뜨리고 목덜미를 노려라 · 역대 거인", story: "짐승 거인이 쓰러지자 거대한 행진이 비틀거린다. 마지막 남은 것은 그 중심, 에렌의 <b>시조의 거인</b>.<br>이 꿈을 끝내러 간다.<br><i>아르민: \"에렌… 이제 그만하자.\"</i>", waves: [{ n: 4, pool: PA, ab: 0.55, special: ["armor"] }, { n: 4, pool: PA, ab: 0.6, special: ["thrower", "runner"] }] }),
+      cp(3, { name: "CHAPTER 8 · 기나긴 꿈", desc: "시조의 거인을 쓰러뜨려 행진을 멈춰라", map: "bone", scouts: 4, rush: 0.8, col60: true, bossFound: true, bossH: 110, bossHp: 9000, bossName: "시조의 거인 (에렌)", sky: RED, arty: 11, intro: "등장: 시조의 거인(110m) — 발목을 베어 넘어뜨리고 목덜미를 노려라 · 역대 거인", story: "짐승 거인이 쓰러지자 거대한 행진이 비틀거린다. 마지막 남은 것은 그 중심, 에렌의 <b>시조의 거인</b>.<br>이 꿈을 끝내러 간다.<br><i>아르민: \"에렌… 이제 그만하자.\"</i>", waves: [{ n: 4, pool: PA, ab: 0.55, special: ["armor"] }, { n: 4, pool: PA, ab: 0.6, special: ["thrower", "runner"] }] }),
       cp(3, { name: "CHAPTER 9 · 그 언덕의 나무", desc: "진격의 거인이 된 에렌을 멈춰라", map: "bone", scouts: 4, rush: 0.8, fin: true, sky: [14135928, 90, 460, 16766072, 1.3], intro: "마지막 싸움: 아르민의 초대형 거인이 에렌을 붙잡는다 → 리바이가 뇌창으로 앞니를 부순다 → 미카사가 입 안으로 들어간다 · 그동안 남은 거인을 막아라", story: "시조의 거인이 무너진 자리. 연기 속에서 <b>진격의 거인</b>이 된 에렌이 마지막으로 일어섰다.<br>아르민이 붙잡고, 리바이가 길을 열고, 미카사가 끝낸다.<br><i>— 모든 것을 시작한 친구를, 동료들의 손으로 멈춘다.</i>", waves: [{ n: 3, pool: PA, ab: 0.5 }, { n: 3, pool: PA, ab: 0.5 }] }),
       cp(3, { name: "EPILOGUE · 그 언덕의 나무 아래", desc: "3년 뒤 — 동료들을 만나고 언덕 위 큰 나무로 가라", epilogue: true, cityModel: true, scouts: 0, sky: [11848668, 120, 620, 16773336, 1.7], intro: "에필로그: 싸움은 없다 — 동료들에게 다가가 F로 말을 걸고, 언덕 위 큰 나무로 가자", story: "3년 뒤. 거인도, 벽 너머의 공포도 사라진 섬.<br>살아남은 사람들은 각자의 내일을 걸어가고 있다.<br><i>— 그리고 언덕 위 큰 나무 아래에서, 누군가 기다리고 있다.</i>", waves: [] })
     ];
