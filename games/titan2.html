@@ -28107,7 +28107,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       GIANTS.forEach((n, i) => MODELS.g[n] = arr[i]);
       MODELS.giant = MODELS.g.muscle;
       MODELS.hero = arr[arr.length - 1];
-    });
+    }).then(() => p("m_hange").catch(() => null)).then((m) => m && fixTextures([m]).then(() => {
+      MODELS.hange = m;
+    }));
   }
   var _q2 = new Quaternion();
   var _sc = new Vector3();
@@ -30159,7 +30161,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       flashT = 0.4;
       shake = 0.6;
       sfx("hard");
-      msg((HEROKEY === "sasha" ? "사냥꾼의 집중!" : "아커만 각성!") + " 15초간 공격력 상승 · 가스와 칼날 무한", 2.5, "#ffe14a");
+      msg((HEROKEY === "hange" ? "분대장의 연구 본능!" : HEROKEY === "sasha" ? "사냥꾼의 집중!" : "아커만 각성!") + " 15초간 공격력 상승 · 가스와 칼날 무한", 2.5, "#ffe14a");
       return;
     }
     if (!BITE.done) {
@@ -35502,7 +35504,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     if (/^(scout|levi|eren|annie|reiner|sasha)$/.test(k || "")) HEROKEY = k;
   } catch (e) {
   }
-  var CHARS = { eren: "에렌", scout: "미카사", hero: "아르민", sasha: "사샤", levi: "리바이", annie: "애니", reiner: "라이너" };
+  var CHARS = { eren: "에렌", scout: "미카사", hero: "아르민", sasha: "사샤", levi: "리바이", hange: "한지", annie: "애니", reiner: "라이너" };
   var FOE_NAME = "여성형 거인";
   var heroName = () => CHARS[HEROKEY];
   var buddyName = () => HEROKEY === "scout" ? "아르민" : "미카사";
