@@ -30550,7 +30550,49 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     sun.color.setHex(sunCol);
     sun.intensity = sunI;
   }
+  // ---- 6장 한지의 최후: 전투 중 "고열의 돌격" 대사와 연출 선택 ----
+  var HL = { pick: "" };
+  function hangeLastChoice() {
+    if (!running || ended || !CH[chapter] || !CH[chapter].hangeLast) return;
+    dlgPlay([["한지", "하하... 역시 거인은 정말 끝내주네!! 내 차례가 왔을 뿐이야! 멋대로 폼 잡게 놔둬!!"]], () => {
+      paused = true;
+      try {
+        if (document.pointerLockElement) document.exitPointerLock();
+      } catch (e) {
+      }
+      const box = document.createElement("div");
+      box.style.cssText = "position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:40;display:flex;flex-direction:column;gap:12px;width:min(680px,88vw)";
+      for (const [k, label] of [["A", "▶ 연출 A: 한지의 망토에 불이 붙을 때까지 최전방 거인들의 발목을 베어 시간을 번다"], ["B", "▶ 연출 B: 비행정이 이륙하는 하늘을 올려다보며 마지막 미소를 짓는다"]]) {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.style.cssText = "background:rgba(15,20,30,.94);border:2px solid #ecc94b;color:#fff;padding:16px 22px;font:inherit;font-size:16px;font-weight:800;border-radius:8px;cursor:pointer;text-align:left;box-shadow:0 6px 24px rgba(0,0,0,.75)";
+        b.onmouseenter = () => (b.style.background = "#ecc94b", b.style.color = "#111");
+        b.onmouseleave = () => (b.style.background = "rgba(15,20,30,.94)", b.style.color = "#fff");
+        b.onclick = (e) => {
+          e.stopPropagation();
+          box.remove();
+          paused = false;
+          HL.pick = k;
+          if (k === "A") {
+            for (const t of titans) if (!t.dead) t.speed *= 0.55;
+            msg("한지가 최전방 거인들의 발목을 베었다 — 거인들의 걸음이 느려졌다!", 3, "#ffb38a");
+          } else {
+            P.hp = 100;
+            P.gas = 100;
+            P.blade = 100;
+            msg("하늘로 떠오르는 비행정 — 마지막 미소에 힘이 차오른다 (체력·가스·칼날 회복)", 3, "#8dff9a");
+          }
+        };
+        box.appendChild(b);
+      }
+      document.body.appendChild(box);
+    });
+  }
   function startChapter(ci) {
+    if (CH[ci] && CH[ci].hangeLast) {
+      HL.pick = "";
+      setTimeout(() => chapter === ci && hangeLastChoice(), 14000);
+    }
     chapter = ci;
     const C = CH[ci], n = C.type;
     stage = n;
@@ -34051,10 +34093,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     SCRIPT.length = 0;
     S.forEach((s) => SCRIPT.push(s));
     BGM.byCh = ["final", "feuer", "void", "void", "feuer", "final", "void", "final", "march", "march"];
+    // 6장: 한지의 최후 (사용자 스토리) — 격납고 출격 → 리바이와의 작별 → 고열의 돌격(선택) → 재회 → 자유의 날개
+    CH.splice(5, 0, cp(7, { name: "CHAPTER 6 · 한지의 최후", desc: "비행정이 날아오를 때까지 벽의 거인들의 발을 묶어라", sky: RED, hangeLast: true, intro: "등장: 벽의 거인(초대형) 무리 — 고열의 증기 속에서 한지가 시간을 번다. 전투 중 연출을 고를 수 있다", story: "격납고의 비행정은 아직 뜨지 못했다. 땅울림의 선두가 수평선을 넘어온다.<br>누군가는 남아서 그 발을 묶어야 한다.<br><i>한지: \"내 차례가 왔을 뿐이야!\"</i>" }));
+    SCRIPT.splice(5, 0, { pre: [["나레이션", "한지의 최후 — 격납고 출격. 비행정의 엔진이 붉게 달아오른다."], ["한지", "아르민 알레르토, 너를 제15대 조사병단 단장으로 임명한다. 조사병단의 신념은... 끝까지 이해하기를 포기하지 않는 자세야."], ["나레이션", "한지의 최후 — 리바이와의 작별."], ["리바이", "...심장을 바쳐라. (한지의 가슴에 주먹을 얹으며 작별을 고한다)"]], post: [["나레이션", "한지의 최후 — 재회. 뜨거운 증기가 걷히자, 황금빛 노을 아래 익숙한 얼굴들이 서 있었다."], ["에르빈", "수고했다, 한지."], ["한지", "에르빈... 단장 자리란 건 정말 힘들기 짝이 없더라고..."], ["나레이션", "한지의 최후 — 자유의 날개."], ["한지", "그래도... 비행정은 무사히 날아올랐어. 뒤는 녀석들에게 맡기자."]] });
+    BGM.byCh.splice(5, 0, "final");
+    CH.forEach((c, i) => c.name = c.name.replace(/^CHAPTER \d+/, "CHAPTER " + (i + 1)));
+    CH[0].name = CH[0].name.replace("한지의 마지막 비행", "오디하 항구");
     for (const k in IF_NOTE) delete IF_NOTE[k];
     for (const k in MP_NOTE) delete MP_NOTE[k];
-    IF_NOTE.reiner = [[0, 1, 2, 3, 4, 5, 6, 7, 8], "— 조사병단 이야기 — 라이너는 조사병단 병사로서 마지막 출격에 나섰다."];
-    for (let i = 0; i < 9; i++) MP_NOTE[i] = "— 헌병단 이야기 — 헌병단 애니 레온하트는 마지막 출격에 함께했다.";
+    IF_NOTE.reiner = [[...Array(CH.length).keys()], "— 조사병단 이야기 — 라이너는 조사병단 병사로서 마지막 출격에 나섰다."];
+    for (let i = 0; i < CH.length; i++) MP_NOTE[i] = "— 헌병단 이야기 — 헌병단 애니 레온하트는 마지막 출격에 함께했다.";
     for (const k in MISSIONS) MISSIONS[k].ch = -1;
   })();
   (function () {
@@ -34081,10 +34129,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         ["한지", "휴… 남는 줄 알았지? 아직 쓸 데가 있다고, 나."],
         ["@", "……."]
       ];
-      ins(7, "pre", 0, [["나레이션", "연기가 걷힌 자리에 한지의 모습은 없었다. 무지성 거인들만이 쓰러져 증기를 뿜고 있었다."], ["@", "…망할 안경. 거기서 잘 지켜봐라. 네가 연 길, 끝까지 간다.", "levi"], ["리바이", "…망할 안경. 거기서 잘 지켜봐라. 네가 연 길, 끝까지 간다.", "!levi"]]);
+      ins(8, "pre", 0, [["나레이션", "한지가 떠난 뒤의 하늘. 비행정 안에는 빈자리가 하나 남아 있었다."], ["@", "…망할 안경. 거기서 잘 지켜봐라. 네가 연 길, 끝까지 간다.", "levi"], ["리바이", "…망할 안경. 거기서 잘 지켜봐라. 네가 연 길, 끝까지 간다.", "!levi"]]);
       ins(3, "pre", -1, [["@", "…내가 지은 죄를 갚을 수 있다면, 여기서 갚겠다.", "reiner"]]);
       ins(4, "pre", -1, [["@", "말로 멈출 수 없다면… 끝까지 붙잡을게. 그게 친구니까.", "hero"]]);
-      ins(7, "pre", -1, [["@", "…이번엔 도망치지 않아. 끝까지 같이 갈게.", "annie"], ["@", "…마지막까지, 같이 있을게.", "scout"]]);
+      ins(8, "pre", -1, [["@", "…이번엔 도망치지 않아. 끝까지 같이 갈게.", "annie"], ["@", "…마지막까지, 같이 있을게.", "scout"]]);
     }
   })();
   function scriptFor(ci) {
@@ -35720,9 +35768,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     document.addEventListener("keydown", key, true);
   }
   function storyStart(ci) {
-    if (STORY.on && ci === 7 && !HANGE.done) {
-      HANGE.done = true;
-      return void epiRun(EPI_HANGE, () => storyStart(7));
+    if (STORY.on && PART === 3 && ci > 5 && HEROKEY === "hange") {
+      HEROKEY = "levi";
+      try {
+        initHero();
+      } catch (e) {
+      }
+      msg("한지의 이야기는 끝났다 — 남은 싸움은 리바이가 이어받는다", 3, "#ffe08a");
     }
     if (STORY.on && PART === 2 && ci >= 4 && HEROKEY === "sasha") {
       HEROKEY = "scout";
