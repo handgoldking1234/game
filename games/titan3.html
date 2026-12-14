@@ -28107,11 +28107,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       GIANTS.forEach((n, i) => MODELS.g[n] = arr[i]);
       MODELS.giant = MODELS.g.muscle;
       MODELS.hero = arr[arr.length - 1];
-    }).then(() => Promise.all(["m_erenc", "m_founding", "m_hange", "m_zeke", "m_cart", "m_jaw"].map((id) => p(id).catch(() => null))).then(fixTextures).then((a) => {
+    }).then(() => Promise.all(["m_erenc", "m_founding", "m_hange", "m_zeke", "m_cart", "m_jaw", "m_ymir"].map((id) => p(id).catch(() => null))).then(fixTextures).then((a) => {
       if (a[2]) MODELS.hange = a[2];
       if (a[3]) MODELS.zeke = a[3];
       if (a[4]) MODELS.g.cart = a[4];
       if (a[5]) MODELS.g.jaw = a[5];
+      if (a[6]) MODELS.ymir = a[6];
       // 3부 보스 모델: 빨간 에렌 초대형 거인(그 언덕의 나무), 시조의 거인 등뼈(기나긴 꿈)
       if (a[0]) MODELS.g.erenc = a[0];
       if (a[1]) {
@@ -31258,7 +31259,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     const h = finHead(new Vector3());
     for (let k = 0; k < 20; k++) puff(h, 8, 3, 6, 16777215, 0.95, 3);
     sfx("kill", 1);
-    setTimeout(() => epiRun(EPI_MOUTH, () => (finBack(), dlgPlay([["나레이션", "진격의 거인의 거대한 몸이 천천히 무너져 내렸다. 세상을 짓밟던 발소리가, 마침내 멎었다."]], () => {
+    setTimeout(() => epiRun(scnList(FIN7), () => (finBack(), dlgPlay([["나레이션", "진격의 거인의 거대한 몸이 천천히 무너져 내렸다. 세상을 짓밟던 발소리가, 마침내 멎었다."]], () => {
       const E = FIN.E;
       if (E && !E.dead) killTitan(E, 40);
       if (FIN.A) {
@@ -35183,8 +35184,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       }
     },
     {
-      cap: "미카사는 나무 아래에서, 그날의 목도리를 다시 두른다.",
-      dur: 8,
+      cap: "3년 뒤, 언덕 위 나무 아래 묘비. 하얀 새가 날아와 미카사의 목도리를 살며시 감싼다. — 미카사: 고마워, 에렌... 나에게 머플러를 둘러주어서. 언제까지나, 몇 번이고 다시 둘러줄게.",
+      dur: 11,
       setup() {
         epiSky(SKY_EVE, [-22, 4.5, -52]);
         epiHill();
@@ -36075,6 +36076,239 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     el.querySelector("#reasonGo").onclick = go;
     document.addEventListener("keydown", key, true);
   }
+  // ---- 스토리 컷신 틀: 장면 설명(배경·인물·거인·카메라·효과)만으로 3D 컷신을 만든다 ----
+  var SCN_SKY = {
+    day: [[0, "#3a74c4"], [0.45, "#8fc0ee"], [0.52, "#e6f3ff"], [0.6, "#cfe3f2"], [1, "#9cb7cc"]],
+    storm: [[0, "#14161c"], [0.42, "#3b3a3e"], [0.5, "#8d7b4c"], [0.58, "#4a4640"], [1, "#2a2826"]],
+    fire: [[0, "#1c0805"], [0.4, "#6b2310"], [0.5, "#f2913a"], [0.58, "#8a3a1a"], [1, "#2a120a"]],
+    sunset: [[0, "#2a2a6a"], [0.38, "#a2507a"], [0.48, "#ffb36b"], [0.54, "#ffd9a0"], [0.6, "#3f6a9a"], [1, "#1d3a66"]],
+    night: [[0, "#03050f"], [0.4, "#0d1838"], [0.5, "#26406e"], [0.56, "#1a2238"], [1, "#0b0f1a"]],
+    snow: [[0, "#2b3240"], [0.42, "#6f7c90"], [0.5, "#c9d2de"], [0.58, "#a8b4c4"], [1, "#7d8899"]],
+    meadow: [[0, "#2f6fc4"], [0.42, "#86c1f0"], [0.5, "#f3fbff"], [0.56, "#cde9c4"], [1, "#7fb07a"]],
+    red: [[0, "#1a0503"], [0.4, "#5a140a"], [0.5, "#d65a2a"], [0.58, "#6a2410"], [1, "#1a0805"]],
+    paths: [[0, "#03071a"], [0.38, "#0f2560"], [0.49, "#3d6cb8"], [0.54, "#c7d6ef"], [1, "#8d9fbd"]],
+    clear: [[0, "#2f6fd8"], [0.42, "#7fbcf2"], [0.5, "#eaf6ff"], [0.58, "#bfe0f7"], [1, "#8fc3e6"]]
+  };
+  function scnBox(w, h, d, c, x, y, z, ry) {
+    const m = epiAdd(new Mesh(new BoxGeometry(w, h, d), epiMat(c)), x, y, z);
+    if (ry) m.rotation.y = ry;
+    return m;
+  }
+  function scnProp(p, S) {
+    const [k, a = {}] = p;
+    if (k === "wall") {
+      const z = a.z || -30, h = a.h || 24, c = a.c || 9406577, gw = a.gate ? a.gate : 0;
+      if (gw) {
+        scnBox(52, h, 3, c, -26 - gw / 2, h / 2 - 0.9, z);
+        scnBox(52, h, 3, c, 26 + gw / 2, h / 2 - 0.9, z);
+        if (!a.broken) scnBox(gw + 1, h * 0.55, 3, c, 0, h - h * 0.275 - 0.9, z);
+        if (!a.broken && a.door) S.door = scnBox(gw, h * 0.45, 1.2, 6044204, 0, h * 0.225 - 0.9, z + 1.4);
+      } else scnBox(110, h, 3, c, 0, h / 2 - 0.9, z);
+      if (a.broken) for (let i = 0; i < 14; i++) scnBox(rand(1, 3.5), rand(0.8, 2.5), rand(1, 3), 8421504, rand(-gw, gw), 0, z + rand(2, 14), rand(0, 3));
+    } else if (k === "houses") {
+      for (let i = 0; i < (a.n || 14); i++) {
+        const x = (i % 2 ? 1 : -1) * rand(a.x0 || 6, a.x1 || 22), z = rand(a.z0 || -24, a.z1 || 10), w = rand(3, 5), h = rand(3, 6);
+        scnBox(w, h, rand(3, 5), [14204824, 13018237, 14735052][i % 3], x, h / 2 - 0.9, z);
+        const r = epiAdd(new Mesh(new ConeGeometry(w * 0.8, 2.2, 4), epiMat(9849885)), x, h - 0.9 + 1.1, z);
+        r.rotation.y = Math.PI / 4;
+      }
+    } else if (k === "rubble") {
+      for (let i = 0; i < (a.n || 12); i++) scnBox(rand(0.6, 2.4), rand(0.4, 1.6), rand(0.6, 2.2), 8421504, (a.x || 0) + rand(-(a.r || 6), a.r || 6), -0.6, (a.z || 0) + rand(-(a.r || 6), a.r || 6), rand(0, 3));
+    } else if (k === "beam") {
+      const m = scnBox(a.l || 4, 0.4, 0.5, 6044204, a.x || 0, a.y || -0.3, a.z || 0, a.ry || 0.4);
+      m.rotation.z = a.rz || 0.15;
+    } else if (k === "cabin") {
+      const x = a.x || 0, z = a.z || -6;
+      scnBox(7, 3.6, 5, 8016446, x, 0.9, z);
+      const r = epiAdd(new Mesh(new ConeGeometry(5.4, 2.4, 4), epiMat(5913139)), x, 3.9, z);
+      r.rotation.y = Math.PI / 4;
+      scnBox(1.1, 2, 0.1, 4204073, x + 1.2, 0.1, z + 2.55);
+      for (let i = 0; i < 5; i++) scnBox(0.35, 0.35, 1.4, 9132587, x - 4.5 + rand(-0.5, 0.5), -0.7 + i * 0.25, z + 2.5 + rand(-0.3, 0.3), rand(0, 1));
+    } else if (k === "field") {
+      for (let i = 0; i < 4; i++) {
+        const x = -9 + i * 6;
+        scnBox(0.3, 6, 0.3, 6044204, x - 1.3, 2.1, a.z || -6);
+        scnBox(0.3, 6, 0.3, 6044204, x + 1.3, 2.1, a.z || -6);
+        scnBox(3, 0.3, 0.3, 6044204, x, 5, a.z || -6);
+      }
+    } else if (k === "mount") {
+      for (let i = 0; i < 6; i++) epiAdd(new Mesh(new ConeGeometry(rand(10, 18), rand(18, 32), 7), epiMat(i % 2 ? 15132400 : 11908533)), rand(-40, 40), 6, rand(-50, -30));
+      for (let i = 0; i < 8; i++) epiAdd(new Mesh(new ConeGeometry(0.9, 3.2, 6), epiMat(2972722)), rand(-12, 12), 0.7, rand(-14, -4));
+    } else if (k === "torch") {
+      for (let i = 0; i < (a.n || 6); i++) {
+        const x = -12 + i * (24 / Math.max(1, (a.n || 6) - 1));
+        scnBox(0.2, 2.4, 0.2, 4204073, x, 0.3, a.z || -4);
+        epiAdd(new Mesh(new SphereGeometry(0.28, 8, 6), new MeshBasicMaterial({ color: 16757300, fog: false })), x, 1.65, a.z || -4);
+      }
+    } else if (k === "stage") {
+      scnBox(10, 1.2, 3, 7029554, 0, -0.3, a.z || -8);
+    } else if (k === "cannon") {
+      for (let i = 0; i < 2; i++) {
+        const c = epiAdd(new Mesh(new CylinderGeometry(0.28, 0.36, 2.6, 10), epiMat(2829099)), -3 + i * 6, 0.4, a.z || -2);
+        c.rotation.x = Math.PI / 2 - 0.2;
+        scnBox(1.2, 0.7, 1.6, 6044204, -3 + i * 6, -0.4, (a.z || -2) + 0.6);
+      }
+    } else if (k === "ship") {
+      epiAdd(new Mesh(new PlaneGeometry(240, 240), epiMat(2771626, true)), 0, -1.6, 0).rotation.x = -Math.PI / 2;
+      scnBox(9, 1, 22, 7029554, 0, -1.2, -2);
+      scnBox(0.4, 9, 0.4, 6044204, 0, 3.5, -6);
+      for (let i = 0; i < 6; i++) epiSoldier(["hero", "scout", "reiner", "annie", "sasha", "levi"][i % 6], rand(-3.5, 3.5), rand(-10, 4), rand(0, 6));
+    } else if (k === "hilltree") {
+      epiAdd(new Mesh(new CylinderGeometry(11, 15, 3, 28), epiMat(6126138)), 0, -2.4, -2);
+      epiAdd(new Mesh(new CylinderGeometry(0.5, 0.8, 7, 9), epiMat(5057580)), 0, 2.6, -4);
+      for (const [dx, dy, r] of [[0, 8.5, 4.2], [2.6, 7.4, 3], [-2.6, 7.6, 3.1], [0, 10.6, 3]]) epiAdd(new Mesh(new SphereGeometry(r, 12, 9), epiMat(3893028)), dx, dy, -4);
+      if (a.grave) scnBox(0.8, 1.1, 0.25, 10066329, 1.4, -0.4, -2.6);
+    } else if (k === "ribs") {
+      for (let i = -5; i <= 5; i++) epiAdd(new Mesh(new TorusGeometry(14, 0.6, 8, 28, Math.PI), epiMat(15659995)), 0, -0.9, -24 + i * 4.5);
+    } else if (k === "mouth") {
+      for (let i = 0; i < 10; i++) {
+        const a2 = i / 10 * Math.PI * 2;
+        epiAdd(new Mesh(new SphereGeometry(rand(2, 4), 10, 8), epiMat(9055277)), Math.cos(a2) * 7, 2 + Math.sin(a2) * 5, rand(-8, -3));
+      }
+      for (let i = 0; i < 12; i++) {
+        const c = epiAdd(new Mesh(new CylinderGeometry(0.12, 0.12, 6, 5), new MeshStandardMaterial({ color: 14247304, emissive: 4723984 })), rand(-3, 3), 3.5, -3.6 + rand(-0.4, 0.4));
+        c.rotation.z = rand(-0.6, 0.6);
+      }
+    } else if (k === "pillar") {
+      epiAdd(new Mesh(new CylinderGeometry(1.4, 4, 120, 24, 1, true), new MeshBasicMaterial({ color: a.c || 6534125, transparent: true, opacity: 0.4, side: 2, fog: false, depthWrite: false })), a.x || 0, 58, a.z || -44);
+    } else if (k === "colossi") {
+      S.colossi = [];
+      for (let i = 0; i < (a.n || 5); i++) {
+        const t = makeTitan(a.H || 24, "colossal");
+        epiAdd(t.g, -30 + i * 15, -0.9, a.z || -40);
+        t.g.rotation.y = 0;
+        t.acts.idle.stop();
+        t.acts.walk.play();
+        S.colossi.push(t);
+      }
+    }
+  }
+  function scnSetup(sp) {
+    const S = { sp, cast: [], tit: [], extra: [] };
+    epiSky(SCN_SKY[sp.sky || "day"], null);
+    epiAdd(new Mesh(new PlaneGeometry(240, 240), epiMat(sp.ground || 9077889, true)), 0, -0.9, 0).rotation.x = -Math.PI / 2;
+    for (const p of sp.props || []) scnProp(p, S);
+    for (const c of sp.cast || []) {
+      const key = c.k === "hero" || MODELS[c.k] ? c.k : "hero";
+      const o = epiSoldier(key, c.x || 0, c.z || 0, c.ry || 0, null);
+      if (c.s) o.scale.setScalar(c.s);
+      if (c.y) o.position.y += c.y;
+      if (c.scarf) {
+        const sc = new Mesh(new TorusGeometry(0.11, 0.045, 8, 20), new MeshStandardMaterial({ color: 11735579, roughness: 0.85 }));
+        sc.rotation.x = Math.PI / 2;
+        sc.position.y = 0.62;
+        o.add(sc);
+        const tail = new Mesh(new BoxGeometry(0.1, 0.5, 0.03), sc.material);
+        tail.position.set(0.05, 0.38, 0.12);
+        o.add(tail);
+        o.scarfTail = tail;
+      }
+      if (c.ghost) o.traverse((m) => m.isMesh && (m.material = new MeshBasicMaterial({ color: c.ghost, transparent: true, opacity: 0.5, depthWrite: false, fog: false })));
+      S.cast.push({ o, c, x0: o.position.x, z0: o.position.z, y0: o.position.y });
+    }
+    for (const t0 of sp.titans || []) {
+      const v = t0.v && MODELS.g[t0.v] ? t0.v : void 0, t = makeTitan(t0.H || 12, t0.kind || "normal", v);
+      epiAdd(t.g, t0.x || 0, (t0.y || 0) - 0.9, t0.z || -10);
+      t.g.rotation.y = t0.ry || 0;
+      if (t0.act && t.acts[t0.act]) {
+        t.acts.idle.stop();
+        t.acts[t0.act].play();
+      }
+      S.tit.push({ t, d: t0, x0: t.g.position.x, z0: t.g.position.z, y0: t.g.position.y });
+    }
+    if (sp.bird) {
+      const b = new Group(), bm = new MeshBasicMaterial({ color: 16777215, side: 2, fog: false });
+      b.add(new Mesh(new SphereGeometry(0.16, 8, 6), bm));
+      const l = new Mesh(new PlaneGeometry(0.5, 0.18), bm), r = l.clone();
+      l.position.x = -0.28;
+      r.position.x = 0.28;
+      b.add(l, r);
+      S.bird = { g: epiAdd(b, 6, 8, -2), l, r };
+    }
+    return S;
+  }
+  function scnLerp(a, b, k) {
+    return b ? [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k] : a;
+  }
+  function scnUpdate(T, dt, S) {
+    const sp = S.sp, k = Math.min(1, T / (sp.dur || 8)), e = k * k * (3 - 2 * k);
+    for (const C of S.cast) {
+      const c = C.c;
+      if (c.move) {
+        const m = Math.min(1, T / (c.mt || sp.dur || 6));
+        C.o.position.x = C.x0 + (c.move[0] - C.x0) * m;
+        C.o.position.z = C.z0 + (c.move[1] - C.z0) * m;
+      }
+      if (c.bob) C.o.position.y = C.y0 + Math.abs(Math.sin(T * 9)) * 0.12;
+      if (c.fall && T > c.fall) C.o.rotation.x = Math.min(1.45, (T - c.fall) * 2);
+      if (c.rise) C.o.position.y = C.y0 + Math.min(1, T / 3) * c.rise;
+      if (C.o.scarfTail) C.o.scarfTail.rotation.x = 0.4 + Math.sin(T * 6) * 0.25 * (sp.wind || 1);
+    }
+    for (const Q of S.tit) {
+      const d = Q.d;
+      Q.t.mixer.update(dt * (d.ts || 1));
+      if (d.move) {
+        const m = Math.min(1, T / (d.mt || sp.dur || 6));
+        Q.t.g.position.x = Q.x0 + (d.move[0] - Q.x0) * m;
+        Q.t.g.position.z = Q.z0 + (d.move[1] - Q.z0) * m;
+      }
+      if (d.rise) Q.t.g.position.y = Q.y0 + Math.min(1, T / (d.rt || 4)) * d.rise;
+      if (d.lunge && T > d.lunge) Q.t.g.position.z += dt * 22;
+    }
+    if (S.colossi) for (const t of S.colossi) {
+      t.mixer.update(dt);
+      t.g.position.z += dt * 2.2;
+    }
+    if (S.bird) {
+      const b = S.bird, u = Math.min(1, T / 4);
+      b.g.position.set(6 - u * 5.6, EPI_Y + 8 - u * 6.6 + (T > 5 ? (T - 5) * 3 : 0), -2 + u * 1.6 - (T > 5 ? (T - 5) * 2 : 0));
+      const f = Math.sin(T * 16) * 0.8;
+      b.l.rotation.z = f;
+      b.r.rotation.z = -f;
+    }
+    const fx = sp.fx || {};
+    if (fx.flash) for (const t of fx.flash) if (T >= t && T - dt < t) {
+      flashT = Math.max(flashT, 0.5);
+      sfx("hard");
+    }
+    if (fx.boom) for (const t of fx.boom) if (T >= t && T - dt < t) {
+      flashT = Math.max(flashT, 0.35);
+      shake = Math.max(shake, 1.6);
+      sfx("boomkill", 1);
+      for (let i = 0; i < 18; i++) puff(tmpV.set(rand(-8, 8), EPI_Y + rand(0, 8), (fx.boomZ || -28) + rand(-4, 6)), rand(2, 5), 1.6, 6, i % 2 ? 12632256 : 16777215, 0.8, 2);
+    }
+    if (fx.shake) shake = Math.max(shake, fx.shake);
+    if (fx.snow && Math.random() < dt * 40) puff(tmpV.set(camera.position.x + rand(-8, 8), EPI_Y + rand(2, 8), camera.position.z + rand(-10, 2)), 0.15, 0.1, -1.5, 16777215, 0.9, 3);
+    if (fx.embers && Math.random() < dt * 25) puff(tmpV.set(rand(-14, 14), EPI_Y + rand(0, 4), rand(-20, 6)), 0.25, 0.2, 2.5, 16746558, 0.9, 2);
+    if (fx.steam && Math.random() < dt * 20) puff(tmpV.set(rand(-25, 25), EPI_Y + rand(0, 6), rand(-40, -20)), rand(3, 6), 2, 3, 16777215, 0.6, 2.5);
+    if (fx.sparkle && Math.random() < dt * 30) puff(tmpV.set((fx.sparkle[0] || 0) + rand(-0.8, 0.8), EPI_Y + rand(0.2, 2), (fx.sparkle[1] || 0) + rand(-0.8, 0.8)), 0.12, 0.08, 1.2, 16775360, 1, 1.4);
+    const c = sp.cam || {}, p = scnLerp(c.p || [0, 2, 10], c.p2, e), l = scnLerp(c.l || [0, 1, 0], c.l2, e);
+    camera.position.set(p[0], EPI_Y + p[1], p[2]);
+    camera.fov = c.fov || 50;
+    tmpV2.set(l[0], EPI_Y + l[1], l[2]);
+  }
+  function scnList(specs) {
+    return specs.map((sp) => ({ cap: sp.cap, dur: sp.dur || 8, setup: () => scnSetup(sp), update: scnUpdate }));
+  }
+
+  // ---- 3부 최종장: 기나긴 꿈의 오두막 → 머플러 → 입안 → 유미르 해방 → 종막 (3년 뒤 장면은 엔딩 컷신) ----
+  var FIN7 = [
+    { cap: "기나긴 꿈 — 산속의 오두막. 맑은 아침 햇살 아래 장작을 패던 미카사가 고개를 들자, 에렌이 미소 지으며 걸어 나온다.", dur: 7, sky: "meadow", ground: 6923610, props: [["cabin", { x: 0, z: -6 }]], cast: [{ k: "scout", x: -3.5, z: -2.6, ry: 0.9, scarf: true }, { k: "eren", x: 1.2, z: -3.2, ry: Math.PI + 0.6, move: [-1.4, -1.6], mt: 6 }], cam: { p: [6, 2.4, 6], p2: [4, 1.8, 4], l: [-1, 1, -3] } },
+    { cap: "에렌: 미카사... 우리가 모든 걸 버리고 도망쳐 온 지 벌써 4년이 지났네. 전쟁도, 거인도 없는 이곳에선 이제 아무도 우리를 쫓아오지 않아.", dur: 9, sky: "meadow", ground: 6923610, props: [["cabin", { x: 0, z: -6 }]], cast: [{ k: "scout", x: -2.6, z: -2.2, ry: 0.9, scarf: true }, { k: "eren", x: -1.4, z: -1.6, ry: -2.2 }], cam: { p: [0.4, 1.3, 1.4], l: [-1.6, 1, -1.8], fov: 40 } },
+    { cap: "에렌: (볼에 거인화 자국이 번지며 눈을 감으려 한다) 미안해, 미카사... 이제 눈을 뜨면... 내가 죽은 뒤에는, 그 머플러는 버리고 나를 잊어줘. 자유롭게... 오래오래 살아줘.", dur: 10, sky: "sunset", ground: 6923610, props: [["cabin", { x: 0, z: -6 }]], cast: [{ k: "scout", x: -2.4, z: -2, ry: 0.9, scarf: true }, { k: "eren", x: -1.7, z: -1.7, ry: -2.2 }], cam: { p: [-1, 1.2, 0.2], l: [-2.1, 1.1, -1.9], fov: 34 } },
+    { cap: "미카사의 결단 — 다시 붉은 증기와 불꽃의 하늘. 미카사가 붉은 머플러를 단단히 고쳐 매고, 칼날을 쥐고 급강하한다.", dur: 7, sky: "red", ground: 4864539, props: [["ribs"]], cast: [{ k: "scout", x: 0, z: 0, ry: Math.PI, y: 10, scarf: true, rise: -8 }], fx: { embers: true, steam: true }, wind: 3, cam: { p: [3, 8, 6], p2: [2, 3, 5], l: [0, 9, 0], l2: [0, 2, 0], fov: 52 } },
+    { cap: "미카사: 미안해... 그건 못 해. (붉은 머플러를 꽉 쥐며 눈물을 닦아낸다) 다녀와, 에렌.", dur: 8, sky: "red", ground: 4864539, props: [["ribs"]], cast: [{ k: "scout", x: 0, z: 0, ry: Math.PI, y: 2, scarf: true }], fx: { embers: true }, wind: 3, cam: { p: [0.3, 3.1, -1.2], l: [0, 2.9, 0], fov: 36 } },
+    { cap: "리바이의 뇌창이 부순 앞니 틈으로, 미카사가 시조 거인의 입안에 들어선다. 신경 다발에 이어진 채 눈을 감고 있던 에렌이, 조용히 눈을 떴다.", dur: 8, sky: "fire", ground: 6033468, props: [["mouth"]], cast: [{ k: "eren", x: 0, z: -3.4, ry: 0 }, { k: "scout", x: 0, z: 4, ry: Math.PI, scarf: true, move: [0, -1.6], mt: 6 }], cam: { p: [2.4, 1.8, 5], l: [0, 1, -3] } },
+    { cap: "에렌: ...기다리고 있었어, 미카사.", dur: 6, sky: "fire", ground: 6033468, props: [["mouth"]], cast: [{ k: "eren", x: 0, z: -3.4, ry: 0 }, { k: "scout", x: 0, z: -1.6, ry: Math.PI, scarf: true }], cam: { p: [0.5, 1.1, -1.9], l: [0, 1, -3.4], fov: 34 } },
+    { cap: "미카사: 이제... 편히 쉬어, 에렌. (에렌에게 조용히 입을 맞춘 뒤, 망설임 없이 검을 휘둘러 2,000년 거인의 속박을 끊어낸다.)", dur: 9, sky: "fire", ground: 6033468, props: [["mouth"]], cast: [{ k: "eren", x: 0, z: -3.4, ry: 0 }, { k: "scout", x: 0, z: -2.7, ry: Math.PI, scarf: true }], fx: { flash: [7.6] }, cam: { p: [2.2, 1.3, -2.4], l: [0, 1.1, -3], fov: 36 } },
+    { cap: "바로 옆 공간에서, 오랫동안 고개를 숙이고 있던 시조 유미르 프리츠가 고개를 들었다. 처음으로, 따뜻하고 온화한 미소였다.", dur: 8, sky: "paths", ground: 13284490, props: [["pillar", { z: -40 }]], cast: [{ k: "ymir", x: 2.4, z: -1, ry: -0.9 }, { k: "scout", x: -0.6, z: 0, ry: 0.6, scarf: true }], fx: { sparkle: [2.4, -1] }, cam: { p: [0, 1.4, 6], l: [1, 1, -1] } },
+    { cap: "시조 유미르: (빛의 입자로 흩어지기 시작하며) ...사랑하면서도, 잘못된 속박을 끊어낼 수 있는 용기. 내가 2,000년 동안 기다려 온 답이 바로 너였구나, 미카사.", dur: 10, sky: "paths", ground: 13284490, props: [["pillar", { z: -40 }]], cast: [{ k: "ymir", x: 2.4, z: -1, ry: -0.9, ghost: 16775360 }, { k: "scout", x: -0.6, z: 0, ry: 0.6, scarf: true }], fx: { sparkle: [2.4, -1] }, cam: { p: [0.6, 1, 1.2], l: [2.4, 0.8, -1], fov: 38 } },
+    { cap: "미카사: 당신이었군요... 계속 내 머릿속을 들여다보고 있던 건. 이제 당신도 고통스러운 꿈에서 깨어나 편히 쉬세요.", dur: 8, sky: "paths", ground: 13284490, props: [["pillar", { z: -40 }]], cast: [{ k: "scout", x: -0.6, z: 0, ry: 0.6, scarf: true }], fx: { sparkle: [2.4, -1] }, cam: { p: [1.4, 1.2, 1.6], l: [-0.6, 1.1, 0], fov: 38 } },
+    { cap: "거인의 역사가 막을 내린다 — 하늘을 뒤덮던 시조의 거인과 방벽의 거인들이 하얀 증기와 함께 사라지고, 맑은 푸른 하늘이 열렸다.", dur: 9, sky: "clear", ground: 12630412, props: [["colossi", { n: 5, H: 24, z: -36 }]], fx: { steam: true }, cam: { p: [0, 3, 18], l: [0, 14, -36], fov: 56 } },
+    { cap: "아르민: (무릎을 꿇고 오열하며) 에렌!! 고마워... 우리를 위해 이런 지옥을 짊어져 줘서... 절대 잊지 않을게!!", dur: 9, sky: "clear", ground: 12630412, cast: [{ k: "hero", x: 0, z: 0, ry: Math.PI, y: -0.45 }, { k: "levi", x: 2.4, z: 1, ry: Math.PI - 0.3 }], fx: { steam: true }, cam: { p: [0.4, 1.1, -2.6], l: [0, 0.7, 0], fov: 40 } },
+    { cap: "리바이: (조용히 경례를 올린다) ...어이, 녀석들. 너희가 바쳤던 심장의 결말이 바로 이거다. 보고 있나... 에르빈, 한지.", dur: 9, sky: "clear", ground: 12630412, cast: [{ k: "hero", x: 0, z: 0, ry: Math.PI, y: -0.45 }, { k: "levi", x: 2.4, z: 1, ry: Math.PI - 0.3 }], cam: { p: [3.4, 1.4, -1.6], p2: [3, 1.6, -3], l: [2.4, 1.3, 1], fov: 40 } }
+  ];
+
   function storyStart(ci) {
     if (STORY.on && PART === 3 && ci > 5 && HEROKEY === "hange") {
       HEROKEY = "levi";
