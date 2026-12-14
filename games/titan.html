@@ -28224,6 +28224,30 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     t.acts = {};
     const ownA = src.animations && src.animations.length ? src.animations : MODELS.giant.animations;
     t.quad = vname === "cart";
+    if (vname === "hammer") {
+      // 전퇴의 거인: 경질화 결정으로 만든 전투 망치를 오른손에 쥔다 (손뼈 기준 단위 = cm × 거인 배율)
+      const hb = B("RightHand");
+      if (hb) {
+        const cm = new MeshStandardMaterial({ color: 15201010, emissive: 4683231, emissiveIntensity: 0.25, roughness: 0.28, metalness: 0.15 });
+        const hg = new Group();
+        const shaft = new Mesh(new CylinderGeometry(3.2, 3.8, 110, 10), cm);
+        shaft.rotation.x = Math.PI / 2;
+        shaft.position.z = 22;
+        const head = new Mesh(new BoxGeometry(26, 54, 30), cm);
+        head.position.z = 78;
+        const spikeA = new Mesh(new CylinderGeometry(0, 11, 26, 6), cm);
+        spikeA.position.set(0, 40, 78);
+        const spikeB = spikeA.clone();
+        spikeB.position.y = -40;
+        spikeB.rotation.x = Math.PI;
+        hg.add(shaft, head, spikeA, spikeB);
+        hg.position.set(-9, -2, 0);
+        hg.rotation.x = -0.35;
+        hg.traverse((o) => o.isMesh && (o.castShadow = true));
+        hb.add(hg);
+        t.hammerMesh = hg;
+      }
+    }
     for (const n of ["idle", "walk", "run"]) t.acts[n] = t.mixer.clipAction(ownA.find((c) => c.name === n));
     t.cur = "idle";
     t.acts.idle.play();
