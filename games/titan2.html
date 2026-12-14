@@ -76,7 +76,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
 @media (max-width:600px){#msg{white-space:normal;width:92vw;text-align:center;font-size:17px;letter-spacing:0;line-height:1.4}}
 @media (max-width:520px){.quiz .qq{font-size:18px}.quiz .qbtns button{font-size:15px;padding:10px 12px}}
 </style>
-</head>
+<style id="cineUI">#hud.cine #msg{background:rgba(0,0,0,.78);padding:12px 20px;border-radius:8px;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 0 8px #000,0 3px 10px #000}#dlgT,#dlgN,#epi b,#epi small{text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 6px #000}body.cutscene #a3hud,body.cutscene #radar,body.cutscene #topL,body.cutscene #bars,body.cutscene #cross,body.cutscene #a3warn,body.cutscene #a3lock,body.cutscene .a3dot,body.cutscene #a3lines,body.cutscene #a3vig,body.cutscene #hint,body.cutscene #marks,body.cutscene .mk,body.cutscene #rageTxt,body.cutscene #dist{display:none!important}</style></head>
 <body>
 <canvas id="c" tabindex="0"></canvas><div id="vig"></div><div id="spd"></div>
 <div id="hud">
@@ -36306,7 +36306,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     return L;
   }
   function a3active() {
-    return running && !paused && !ended && stage !== 2 && !shift.on && !(typeof HUB !== "undefined" && HUB.on) && !CUT.on && !IS_TOUCH && hud.style.display !== "none" && !(typeof fighter === "function" && fighter());
+    return running && !paused && !ended && !(typeof EPI !== "undefined" && EPI.on) && stage !== 2 && !shift.on && !(typeof HUB !== "undefined" && HUB.on) && !CUT.on && !IS_TOUCH && hud.style.display !== "none" && !(typeof fighter === "function" && fighter());
   }
   function aot3Tick(dt) {
     const on = a3active(), lock = $("a3lock"), warn = $("a3warn");
@@ -36487,6 +36487,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       aot3Pop(D.kind === "arm" ? "팔 절단!<small>PART DESTROYED</small>" : "다리 절단!<small>자세 붕괴 — 목덜미를 노려라</small>", true);
     }
   }
+  // 컷신·대사 연출처럼 게임 루프가 멈춘 동안에도 HUD·록온 표시가 남지 않게 한다
+  setInterval(() => {
+    if (a3active()) return;
+    for (const id of ["a3hud", "a3lock", "a3warn", "a3dot0", "a3dot1", "a3dot2", "a3dot3", "a3dot4"]) {
+      const e = $(id);
+      if (e) e.style.display = "none";
+    }
+    $("a3vig").style.opacity = 0;
+    $("a3lines").style.opacity = 0;
+  }, 120);
+
+  (function cineHudLoop() {
+    const on = !!((typeof EPI !== "undefined" && EPI.on) || (typeof DLG !== "undefined" && DLG.on));
+    if (document.body && document.body.classList.contains("cutscene") !== on) document.body.classList.toggle("cutscene", on);
+    requestAnimationFrame(cineHudLoop);
+  })();
   function aot3Reload() {
     if (stage === 2 || P.blade >= 100 || P.sets <= 0 || SWAP.t < 1) return false;
     const e = $("a3rl");

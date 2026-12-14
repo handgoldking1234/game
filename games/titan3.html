@@ -76,7 +76,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
 @media (max-width:600px){#msg{white-space:normal;width:92vw;text-align:center;font-size:17px;letter-spacing:0;line-height:1.4}}
 @media (max-width:520px){.quiz .qq{font-size:18px}.quiz .qbtns button{font-size:15px;padding:10px 12px}}
 </style>
-</head>
+<style id="cineUI">#hud.cine #msg{background:rgba(0,0,0,.78);padding:12px 20px;border-radius:8px;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 0 8px #000,0 3px 10px #000}#dlgT,#dlgN,#epi b,#epi small{text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 6px #000}body.cutscene #a3hud,body.cutscene #radar,body.cutscene #topL,body.cutscene #bars,body.cutscene #cross,body.cutscene #a3warn,body.cutscene #a3lock,body.cutscene .a3dot,body.cutscene #a3lines,body.cutscene #a3vig,body.cutscene #hint,body.cutscene #marks,body.cutscene .mk,body.cutscene #rageTxt,body.cutscene #dist{display:none!important}</style></head>
 <body>
 <canvas id="c" tabindex="0"></canvas><div id="vig"></div><div id="spd"></div>
 <div id="hud">
@@ -28107,8 +28107,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       GIANTS.forEach((n, i) => MODELS.g[n] = arr[i]);
       MODELS.giant = MODELS.g.muscle;
       MODELS.hero = arr[arr.length - 1];
-    }).then(() => Promise.all(["m_erenc", "m_founding", "m_hange"].map((id) => p(id).catch(() => null))).then(fixTextures).then((a) => {
+    }).then(() => Promise.all(["m_erenc", "m_founding", "m_hange", "m_zeke", "m_cart", "m_jaw"].map((id) => p(id).catch(() => null))).then(fixTextures).then((a) => {
       if (a[2]) MODELS.hange = a[2];
+      if (a[3]) MODELS.zeke = a[3];
+      if (a[4]) MODELS.g.cart = a[4];
+      if (a[5]) MODELS.g.jaw = a[5];
       // 3부 보스 모델: 빨간 에렌 초대형 거인(그 언덕의 나무), 시조의 거인 등뼈(기나긴 꿈)
       if (a[0]) MODELS.g.erenc = a[0];
       if (a[1]) {
@@ -30550,11 +30553,308 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     sun.color.setHex(sunCol);
     sun.intensity = sunI;
   }
+  // ---- 3부 9장: 연합군 거인 3인방(전투 중 3D 등장) + 아르민 계승 6장면 컷신 ----
+  var ALLY3 = { props: [] };
+  function ally3Spawn(v, H, nm, side) {
+    if (!MODELS.g[v]) return null;
+    const t = makeTitan(H, "abnormal", v);
+    camera.getWorldDirection(tmpV);
+    tmpV.y = 0;
+    tmpV.normalize();
+    const x = P.pos.x + tmpV.x * 55 - tmpV.z * side * 26, z = P.pos.z + tmpV.z * 55 + tmpV.x * side * 26;
+    t.g.position.set(x, 0, z);
+    t.g.rotation.y = t.yaw = Math.atan2(tmpV.x, tmpV.z) + side * 0.8;
+    (typeof world !== "undefined" ? world : scene).add(t.g);
+    t.acts.idle.stop();
+    t.acts.run.play();
+    t.ally3 = { nm, a: rand(0, 6), cx: x, cz: z, side };
+    ALLY3.props.push(t);
+    return t;
+  }
+  function ally3Tick(dt) {
+    for (const t of ALLY3.props) {
+      if (!t.g.parent) continue;
+      const A = t.ally3;
+      A.a += dt * 0.35;
+      const nx = A.cx + Math.sin(A.a) * 14, nz = A.cz + Math.cos(A.a) * 14;
+      t.yaw = Math.atan2(nx - t.g.position.x, nz - t.g.position.z);
+      t.g.rotation.y = t.yaw;
+      t.g.position.x = nx;
+      t.g.position.z = nz;
+      t.mixer.update(dt);
+      if (Math.random() < dt * 3) puff(tmpV.set(nx + rand(-3, 3), rand(0, 2), nz + rand(-3, 3)), 3, 1.4, 2, 16777215, 0.55, 1.4);
+    }
+  }
+  function ally3Clear() {
+    for (const t of ALLY3.props) if (t.g.parent) t.g.parent.remove(t.g);
+    ALLY3.props = [];
+  }
+  function a3ghost(o, color, op) {
+    o.traverse((m) => {
+      if (m.isMesh) {
+        m.material = new MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, blending: AdditiveBlending, fog: false });
+        m.castShadow = false;
+      }
+    });
+    return o;
+  }
+  function a3fade(o, op) {
+    o.traverse((m) => {
+      if (m.isMesh && m.material && m.material.transparent) m.material.opacity = op;
+    });
+  }
+  // '길': 푸른 별하늘 · 끝없는 모래 · 좌표의 빛기둥
+  function arminPaths(opt) {
+    epiSky([[0, "#03071a"], [0.38, "#0f2560"], [0.49, "#3d6cb8"], [0.54, "#c7d6ef"], [0.6, "#b9c6dc"], [1, "#8d9fbd"]], null);
+    epiAdd(new Mesh(new PlaneGeometry(240, 240), epiMat(13284490, true)), 0, -0.9, 0).rotation.x = -Math.PI / 2;
+    const pil = epiAdd(new Mesh(new CylinderGeometry(1.4, 4, 120, 24, 1, true), new MeshBasicMaterial({ color: 6534125, transparent: true, opacity: 0.4, side: 2, blending: AdditiveBlending, fog: false, depthWrite: false })), 0, 58, -44);
+    for (let i = 0; i < 70; i++) epiAdd(new Mesh(new SphereGeometry(rand(0.05, 0.12), 5, 4), new MeshBasicMaterial({ color: 16777215, fog: false })), rand(-55, 55), rand(18, 55), rand(-58, -12));
+    const S = { pil };
+    if (opt.castle !== false) {
+      const sm = epiMat(14535071);
+      epiAdd(new Mesh(new CylinderGeometry(0.9, 1.05, 0.35, 20), sm), 0.9, -0.72, -1.1);
+      epiAdd(new Mesh(new CylinderGeometry(0.2, 0.26, 0.9, 12), sm), 0.9, -0.15, -1.1);
+      epiAdd(new Mesh(new ConeGeometry(0.24, 0.45, 12), sm), 0.9, 0.52, -1.1);
+      epiAdd(new Mesh(new CylinderGeometry(0.15, 0.19, 0.6, 10), sm), 0.4, -0.3, -0.9);
+      epiAdd(new Mesh(new CylinderGeometry(0.15, 0.19, 0.55, 10), sm), 1.4, -0.32, -1.0);
+    }
+    S.z = epiSoldier("zeke", opt.zekeStand ? 1.6 : 1.7, opt.zekeStand ? -0.6 : -1.4, opt.zekeStand ? Math.PI : -Math.PI / 2 - 0.4, opt.zekeStand ? null : XP_SIT);
+    if (!opt.zekeStand) S.z.position.y -= 0.55;
+    S.a = epiSoldier("hero", -1.2, 0.2, Math.PI / 2 + 0.5, opt.arminStand ? null : XP_SIT);
+    if (!opt.arminStand) S.a.position.y -= 0.55;
+    if (opt.leaf) {
+      S.leaf = epiAdd(new Mesh(new ConeGeometry(0.09, 0.26, 6), new MeshBasicMaterial({ color: 6870673, fog: false })), -0.75, 0.15, 0.0);
+      S.leaf.rotation.z = Math.PI / 2;
+      S.ball = epiAdd(new Mesh(new SphereGeometry(0.11, 16, 12), new MeshBasicMaterial({ color: 16777215, fog: false })), -0.75, 0.15, 0.0);
+      S.seam = epiAdd(new Mesh(new TorusGeometry(0.112, 0.008, 6, 24), new MeshBasicMaterial({ color: 14492194, fog: false })), -0.75, 0.15, 0.0);
+      S.glow = epiAdd(new Mesh(new SphereGeometry(0.35, 14, 10), new MeshBasicMaterial({ color: 16775360, transparent: true, opacity: 0, blending: AdditiveBlending, fog: false, depthWrite: false })), -0.75, 0.15, 0.0);
+      S.ball.visible = S.seam.visible = false;
+    }
+    if (opt.spirits) {
+      S.sp = [];
+      const keys = ["eren", "reiner", "zeke", "scout", "levi", "annie"].filter((k) => MODELS[k]);
+      keys.forEach((k, i) => {
+        const a = -1.1 + i / Math.max(1, keys.length - 1) * 2.2, R = 4.6;
+        const o = epiSoldier(k, -1.2 + Math.sin(a) * R, -2 - Math.cos(a) * R * 0.6, Math.atan2(-Math.sin(a), Math.cos(a) * 0.6) + Math.PI, null);
+        a3ghost(o, 8577002, 0);
+        S.sp.push(o);
+      });
+    }
+    if (opt.bert) {
+      const t = makeTitan(16, "colossal", MODELS.g.colossal ? "colossal" : void 0);
+      a3ghost(t.g, 8577002, 0.32);
+      epiAdd(t.g, -1.2, -0.9, -12);
+      t.g.rotation.y = 0;
+      S.bert = t;
+      S.palm = [];
+      for (const sx of [-1, 1]) S.palm.push(epiAdd(a3ghost(new Mesh(new BoxGeometry(2.4, 0.4, 3), epiMat(0)), 8577002, 0.5), -1.2 + sx * 1.3, -0.5, -0.4));
+    }
+    return S;
+  }
+  function arminSpark(S, T) {
+    if (!S.bolts) S.bolts = [];
+    for (const b of S.bolts) scene.remove(b);
+    S.bolts = [];
+    const head = S.a.position.clone();
+    head.y += 0.7;
+    for (let i = 0; i < 7; i++) {
+      const pts = [], a = rand(0, Math.PI * 2), L = rand(0.4, 1.3);
+      let p = head.clone().add(new Vector3(rand(-0.06, 0.06), rand(-0.02, 0.06), 0.12));
+      pts.push(p.clone());
+      for (let k = 0; k < 5; k++) {
+        p.add(new Vector3(Math.cos(a) * L / 5 + rand(-0.06, 0.06), Math.sin(a) * L / 5 + rand(-0.06, 0.06), rand(-0.03, 0.03)));
+        pts.push(p.clone());
+      }
+      const ln = new Line(new BufferGeometry().setFromPoints(pts), new LineBasicMaterial({ color: 16769354, transparent: true, opacity: 0.6 + Math.random() * 0.4, fog: false }));
+      scene.add(ln);
+      EPI.objs.push(ln);
+      S.bolts.push(ln);
+    }
+  }
+  var EPI_ARMIN = [
+    { cap: "기나긴 꿈 — 좌표의 '길'. 푸른 별하늘 아래 끝없는 모래 사막에서, 지크가 묵묵히 모래성을 쌓고 있다. 그 맞은편에 아르민이 무릎을 꿇었다.", dur: 7, setup: () => arminPaths({}), update(T, dt, S) {
+      camera.position.set(-6 + T * 0.4, EPI_Y + 3.4 - T * 0.15, 9 - T * 0.3);
+      camera.fov = 50;
+      tmpV2.set(0.2, EPI_Y + 0.2, -0.8);
+    } },
+    { cap: "지크: 소용없다, 아르민. '생명'이란 그저 증식하고 번식하기 위해 공포를 이용하는 물질에 불과해. 이 모든 건 무의미한 반복일 뿐이다.", dur: 9, setup: () => arminPaths({}), update(T) {
+      camera.position.set(-2.6, EPI_Y + 0.9, 1.4 - T * 0.05);
+      camera.fov = 38;
+      tmpV2.set(1.5, EPI_Y + 0.2, -1.2);
+    } },
+    { cap: "아르민: 그럴지도 몰라. 하지만 난... 에렌과 미카사, 셋이서 그 언덕을 향해 달렸던 날의 바람이 너무나 기분 좋았어. 그 사소한 순간을 위해서라면, 난 몇 번이고 다시 태어나도 좋다고 생각했어!", dur: 11, setup: () => arminPaths({ leaf: true }), update(T, dt, S) {
+      const k = Math.min(1, T / 2);
+      S.leaf.position.set(-0.75 + k * 0.7, EPI_Y + 0.15 + k * 0.25, 0 - k * 0.3);
+      S.leaf.rotation.y = T * 0.6;
+      camera.position.set(2.8, EPI_Y + 0.8, 1.6);
+      camera.fov = 40;
+      tmpV2.set(-0.8, EPI_Y + 0.4, -0.1);
+    } },
+    { cap: "지크: (야구공을 바라보며 눈시울이 붉어진다) ...쿠사바 씨와 캐치볼을 하던 그 평범한 오후가... 내 삶의 전부였구나. 아아, 이제야 알겠어.", dur: 10, setup: () => arminPaths({ leaf: true }), update(T, dt, S) {
+      const P0 = new Vector3(-0.05, EPI_Y + 0.4, -0.3);
+      for (const o of [S.leaf, S.ball, S.seam, S.glow]) o.position.copy(P0);
+      const sw = T > 1.6;
+      S.leaf.visible = !sw;
+      S.ball.visible = S.seam.visible = sw;
+      S.seam.rotation.set(T * 0.7, T, 0.4);
+      S.glow.material.opacity = sw ? 0.35 + Math.sin(T * 5) * 0.15 : Math.min(0.6, T * 0.4);
+      camera.position.set(0.5, EPI_Y + 0.95, 1.5);
+      camera.fov = 34 - Math.min(6, T);
+      tmpV2.copy(P0);
+    } },
+    { cap: "지크: 함께 싸우자, 선대 계승자들이여! 우리가 믿었던 그 작은 희망을 지키기 위해... 아르민에게 힘을 빌려줘!!", dur: 10, setup: () => arminPaths({ zekeStand: true, arminStand: true, spirits: true }), update(T, dt, S) {
+      S.sp.forEach((o, i) => a3fade(o, Math.max(0, Math.min(0.55, (T - 1.5 - i * 0.9) * 0.6))));
+      S.pil.material.opacity = 0.4 + Math.sin(T * 3) * 0.12;
+      if (EPI.sold.includes(S.z)) {
+        const b = S.z.bones && S.z.bones.RightArm;
+        if (b) b.b.quaternion.setFromEuler(new Euler(0, 0, 1.9));
+      }
+      camera.position.set(4.5 - T * 0.25, EPI_Y + 1.4 + T * 0.18, 6.5);
+      camera.fov = 48;
+      tmpV2.set(-0.6, EPI_Y + 1.2 + T * 0.1, -1.8);
+    } },
+    { cap: "쿠사바: 가거라, 지크. 네가 찾은 답을 끝까지 지켜내! / 그리샤: 아르민... 에렌을 부탁한다! / 크루거: 이것이 우리가 이어온 '진격'의 의지다!", dur: 11, setup: () => arminPaths({ castle: false, zekeStand: true, arminStand: true, spirits: true, bert: true }), update(T, dt, S) {
+      S.sp.forEach((o, i) => {
+        a3fade(o, 0.55);
+        const b = o.bones && o.bones.Head;
+        if (b) b.b.quaternion.setFromEuler(new Euler(Math.max(0, Math.sin(T * 2 + i)) * 0.35, 0, 0));
+      });
+      S.bert.mixer.update(dt);
+      const lift = Math.min(1, T / 3) * 2.6;
+      S.a.position.y = EPI_Y + lift;
+      S.palm.forEach((p) => p.position.y = EPI_Y - 0.5 + lift);
+      for (let i = 0; i < 2; i++) aimBone(S.bert.arms[i].sh, S.bert.arms[i].el, tmpV.set(-1.2 + (i ? -1.3 : 1.3), EPI_Y + lift - 0.4, -0.4), 1);
+      camera.position.set(7.5, EPI_Y + 2.5 + T * 0.2, 9);
+      camera.fov = 50;
+      tmpV2.set(-1.2, EPI_Y + 2.2 + lift * 0.4, -2);
+    } },
+    { cap: "베르톨트: (거대한 두 손으로 아르민을 감싸 올리며 조용히 눈빛을 보낸다) ...고마워, 아르민. 이제 네가 모두를 구해줘.", dur: 8, setup: () => arminPaths({ castle: false, zekeStand: true, arminStand: true, spirits: true, bert: true }), update(T, dt, S) {
+      S.sp.forEach((o) => a3fade(o, 0.45));
+      S.bert.mixer.update(dt);
+      S.a.position.y = EPI_Y + 2.6;
+      S.palm.forEach((p) => p.position.y = EPI_Y + 2.1);
+      for (let i = 0; i < 2; i++) aimBone(S.bert.arms[i].sh, S.bert.arms[i].el, tmpV.set(-1.2 + (i ? -1.3 : 1.3), EPI_Y + 2.2, -0.4), 1);
+      camera.position.set(-1.2, EPI_Y + 0.6, 4.5);
+      camera.fov = 58;
+      tmpV2.set(-1.2, EPI_Y + 9, -10);
+    } },
+    { cap: "아르민: 고마워, 모두들... 베르톨트! 내가 반드시 에렌을 멈춰 세울게!!", dur: 7, setup: () => arminPaths({ castle: false, arminStand: true, zekeStand: true }), update(T, dt, S) {
+      S.a.rotation.y = 0;
+      if (Math.random() < dt * 14) arminSpark(S, T);
+      flashT = Math.max(flashT, T > 5.5 ? 0.25 : 0);
+      const h = S.a.position.clone();
+      h.y += 0.68;
+      camera.position.set(h.x + 0.05, h.y + 0.02, h.z + 0.95 - Math.min(0.4, T * 0.08));
+      camera.fov = 34;
+      tmpV2.copy(h);
+    } },
+    { cap: "라이너: 고맙다, 아르민... 이제... 끝내줘!! (갑옷 거인이 끝까지 적 거인들을 껴안은 채 버틴다)", dur: 7, setup() {
+      epiSky([[0, "#1a0805"], [0.4, "#6b2310"], [0.5, "#f2b35a"], [0.58, "#8a4a26"], [1, "#2a160d"]], null);
+      epiAdd(new Mesh(new PlaneGeometry(200, 200), epiMat(5913139, true)), 0, -0.9, 0).rotation.x = -Math.PI / 2;
+      for (let i = -5; i <= 5; i++) epiAdd(new Mesh(new TorusGeometry(16, 0.7, 8, 28, Math.PI), epiMat(15659995)), 0, -0.9, -30 + i * 5);
+      const S = { ts: [] };
+      const r = makeTitan(15, "abnormal", MODELS.g.steel ? "steel" : void 0);
+      epiAdd(r.g, 0, -0.9, -6);
+      r.g.rotation.y = Math.PI;
+      S.r = r;
+      for (const dx of [-3.5, 3.5]) {
+        const e = makeTitan(13, "normal");
+        epiAdd(e.g, dx, -0.9, -9);
+        e.g.rotation.y = dx < 0 ? 0.5 : -0.5;
+        S.ts.push(e);
+      }
+      S.glow = epiAdd(new Mesh(new SphereGeometry(6, 18, 12), new MeshBasicMaterial({ color: 16769354, transparent: true, opacity: 0.2, blending: AdditiveBlending, fog: false, depthWrite: false })), 0, 14, -40);
+      return S;
+    }, update(T, dt, S) {
+      S.r.mixer.update(dt);
+      for (let i = 0; i < 2; i++) aimBone(S.r.arms[i].sh, S.r.arms[i].el, S.ts[i].head.getWorldPosition(tmpV), 1);
+      for (const e of S.ts) e.mixer.update(dt * 0.3);
+      S.glow.scale.setScalar(1 + T * 0.9);
+      S.glow.material.opacity = Math.min(0.85, 0.2 + T * 0.12);
+      shake = Math.max(shake, 0.35);
+      camera.position.set(6 + rand(-0.1, 0.1), EPI_Y + 7, 16);
+      camera.fov = 52;
+      tmpV2.set(0, EPI_Y + 9, -8);
+    } },
+    { cap: "아르민 (초대형 거인): 잘 가, 에렌!! (거대한 폭발음과 함께 초대형 거인 아르민이 포효하며 등장!)", dur: 10, setup() {
+      epiSky([[0, "#2a1405"], [0.4, "#c9761e"], [0.5, "#fff2b8"], [0.58, "#d8913c"], [1, "#4a2a12"]], null);
+      epiAdd(new Mesh(new PlaneGeometry(200, 200), epiMat(6044204, true)), 0, -0.9, 0).rotation.x = -Math.PI / 2;
+      const S = { ribs: [] };
+      for (let i = -5; i <= 5; i++) S.ribs.push(epiAdd(new Mesh(new TorusGeometry(14, 0.6, 8, 28, Math.PI), epiMat(15659995)), 0, -0.9, -26 + i * 4.5));
+      S.pillar = epiAdd(new Mesh(new CylinderGeometry(3, 9, 140, 20, 1, true), new MeshBasicMaterial({ color: 16769354, transparent: true, opacity: 0, side: 2, blending: AdditiveBlending, fog: false, depthWrite: false })), 0, 68, -26);
+      S.cap = epiAdd(new Mesh(new SphereGeometry(10, 20, 14), new MeshBasicMaterial({ color: 16764006, transparent: true, opacity: 0, blending: AdditiveBlending, fog: false, depthWrite: false })), 0, 40, -26);
+      S.stem = epiAdd(new Mesh(new CylinderGeometry(4, 7, 40, 16), new MeshBasicMaterial({ color: 16757330, transparent: true, opacity: 0, blending: AdditiveBlending, fog: false, depthWrite: false })), 0, 19, -26);
+      const v = MODELS.g.colossal2 ? "colossal2" : MODELS.g.colossal ? "colossal" : void 0;
+      S.c = makeTitan(46, "colossal", v);
+      epiAdd(S.c.g, 0, -40, -26);
+      S.c.g.rotation.y = 0;
+      return S;
+    }, update(T, dt, S) {
+      if (T < 0.15) {
+        flashT = 1;
+        shake = 2;
+        sfx("boomkill", 1);
+        try {
+          for (let k = 0; k < 3; k++) {
+            const b = boltMesh(rand(-12, 12), -26 + rand(-6, 6));
+            b.position.y += EPI_Y;
+            scene.add(b);
+            EPI.objs.push(b);
+          }
+        } catch (e) {
+        }
+      }
+      const k = Math.min(1, T / 3);
+      S.pillar.material.opacity = Math.max(0, 0.85 - T * 0.12);
+      S.cap.material.opacity = S.stem.material.opacity = Math.max(0, Math.min(0.75, T * 0.6) - Math.max(0, T - 6) * 0.25);
+      S.cap.scale.setScalar(0.4 + k * 2.4);
+      S.cap.position.y = EPI_Y + 22 + k * 48;
+      S.stem.scale.set(1 + k, 0.5 + k * 1.4, 1 + k);
+      S.ribs.forEach((r, i) => {
+        r.position.y = EPI_Y - 0.9 + Math.min(T, 3) * (2 + i % 3) * 1.6 - Math.max(0, T - 3) * 4;
+        r.rotation.z = T * (i % 2 ? 0.4 : -0.35);
+        r.rotation.x = T * 0.2 * (i % 3 - 1);
+      });
+      S.c.mixer.update(dt);
+      S.c.g.position.y = EPI_Y - 40 + Math.min(1, Math.max(0, T - 2) / 4) * 39;
+      if (Math.random() < dt * 25) puff(tmpV.set(rand(-20, 20), EPI_Y + rand(0, 30), -26 + rand(-10, 10)), rand(4, 9), 2, 6, Math.random() < 0.5 ? 16777215 : 16764006, 0.8, 2);
+      shake = Math.max(shake, T < 4 ? 1.2 : 0.3);
+      camera.position.set(0, EPI_Y + 12 + T * 1.5, 70 - T * 2);
+      camera.fov = 60;
+      tmpV2.set(0, EPI_Y + 26 + T * 2, -26);
+    } }
+  ];
+  function arminSequence() {
+    const go = () => {
+      if (!running || ended) return;
+      if (DLG.on) return void setTimeout(go, 400);
+      epiRun(EPI_ARMIN, () => {
+        hud.style.display = "block";
+        if (hero) hero.visible = true;
+        for (const t of titans) t.g.visible = true;
+        ally3Clear();
+        flashT = Math.max(flashT, 0.5);
+        if (BOSS.t && !BOSS.t.dead) BOSS.t.nhp = Math.max(1, Math.round(BOSS.t.nhp * 0.5));
+        msg("아르민의 대폭발로 시조의 척추가 무너졌다! 지금 목덜미를 끊어라", 3.5, "#ffe14a");
+      });
+    };
+    setTimeout(go, 1500);
+  }
   // ---- 챕터 중간 장면 (사용자 스토리) ----
   var BEATS = {
     "기나긴 꿈": {
-      w2: [["나레이션", "그 순간, 지크의 의식이 '길' 너머의 오두막으로 끌려갔다. 리바이·한지·아르민·미카사가 그를 마주하고 있었다."], ["지크", "…살아 있다는 건, 대체 뭘까. 태어나지 않는 편이 나았던 게 아닐까."], ["아르민", "나뭇잎 하나를 주워서 친구와 웃었던 날. 그런 순간을 위해서라고, 나는 생각해."], ["나레이션", "'길'의 모래성 앞. 아르민이 내민 나뭇잎이, 지크의 눈에는 하얀 야구공으로 보였다."], ["지크", "…그래. 공 던지기. 그거면 충분했던 거야."]],
-      boss: [["나레이션", "푸른 오라 속에서 베르톨트, 쿠사바, 크루거, 그리샤 — 역대 계승자들이 아르민을 받쳐 들었다."], ["아르민", "모두의 힘… 빌릴게!"], ["나레이션", "황금빛 번개 대폭발! 초대형 거인이 된 아르민이 시조의 거인의 척추로 몸을 던진다. 목덜미를 끊어 내라!"]]
+      w1: [["나레이션", "거대한 갈비뼈 골격 위. 사방에서 몰려오는 역대 아홉 거인들 사이로, 차력 거인이 네 발로 질주하며 적의 목덜미를 물어뜯는다."], ["피크 (차력 거인)", "녀석들의 수가 끝이 없어! 하지만... 이 차력 거인의 지구력이 있는 한, 몇 번이고 다시 변신해서 싸울 수 있어!! 리바이 병장님, 미카사, 절대 포기하지 마!!"], ["나레이션", "역대 전퇴의 거인들이 경질화 창과 화살 비를 쏟아붓는다. 갑옷 거인이 온몸으로 막아 내며 갈비뼈 위를 전진한다."], ["라이너 (갑옷 거인)", "크아아악!! 뚫리지 마라... 내 갑옷이 산산조각 나더라도, 내가 방패가 되어 에렌의 폭주를 막아낸다!! 내가 속죄할 수 있는 길은 이것뿐이야!!"]],
+      w1fx: () => {
+        ally3Spawn("cart", 9, "피크", -1);
+        ally3Spawn("steel", 15, "라이너", 1);
+      },
+      w2: [["나레이션", "하늘에서 팔코의 턱 거인이 날아든다. 그 등 위에서 가비가 저격총으로 적을 쏘고, 여성형 거인이 경질화 발차기로 적 거인들을 쓸어버리며 합류한다."], ["애니 (여성형 거인)", "늦어서 미안! 이 지옥 같은 싸움을 끝내러 왔어! 라이너, 피크, 혼자서 멋대로 죽으려 하지 마! 내가 길을 열 테니까 미카사는 에렌에게 가!!"], ["나레이션", "갑옷 거인이 적을 붙잡아 넘어뜨리고, 여성형 거인의 경질화 주먹이 방어선을 부순다. 차력 거인이 약점을 물어뜯어 에렌 본체로 향하는 활로가 열렸다."], ["라이너", "지금이다!! 녀석들을 전부 붙잡아 두겠다!!"], ["애니", "가라, 미카사! 아르민!! 뒤는 우리에게 맡겨!!"], ["피크", "이걸로... 우리의 싸움을 끝내자!!"]],
+      w2fx: () => {
+        ally3Spawn("ftitan", 14, "애니", 0.4);
+        const j = ally3Spawn("jaw", 7, "팔코", -0.4);
+        if (j) j.g.position.y = 22;
+      },
+      boss: () => arminSequence()
     }
   };
   function storyBeat(key) {
@@ -30562,8 +30862,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     if (!C) return;
     for (const k in BEATS) if (C.name.includes(k) && BEATS[k][key]) {
       const lines = BEATS[k][key], ci = chapter;
-      setTimeout(() => {
+      if (typeof lines === "function") return void lines();
+      if (BEATS[k][key + "fx"]) setTimeout(() => chapter === ci && running && BEATS[k][key + "fx"](), 2000);
+      const fire = () => {
         if (!running || ended || chapter !== ci) return;
+        if (EPI.on || DLG.on) return void setTimeout(fire, 600);
         if (key === "boss") {
           flashT = Math.max(flashT, 0.6);
           shake = Math.max(shake, 1.2);
@@ -30574,7 +30877,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         }
         dlgPlay(lines, () => {
         });
-      }, key === "boss" ? 1200 : 2500);
+      };
+      setTimeout(fire, key === "boss" ? 1200 : 2500);
     }
   }
   // ---- 6장 한지의 최후: 전투 중 "고열의 돌격" 대사와 연출 선택 ----
@@ -30589,6 +30893,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     });
   }
   function startChapter(ci) {
+    ally3Clear();
     if (CH[ci] && CH[ci].hangeLast) {
       HL.pick = "";
       setTimeout(() => chapter === ci && hangeLastChoice(), 14000);
@@ -36972,7 +37277,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     return L;
   }
   function a3active() {
-    return running && !paused && !ended && stage !== 2 && !shift.on && !(typeof HUB !== "undefined" && HUB.on) && !CUT.on && !IS_TOUCH && hud.style.display !== "none" && !(typeof fighter === "function" && fighter());
+    return running && !paused && !ended && !(typeof EPI !== "undefined" && EPI.on) && stage !== 2 && !shift.on && !(typeof HUB !== "undefined" && HUB.on) && !CUT.on && !IS_TOUCH && hud.style.display !== "none" && !(typeof fighter === "function" && fighter());
   }
   function aot3Tick(dt) {
     const on = a3active(), lock = $("a3lock"), warn = $("a3warn");
@@ -37153,6 +37458,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       aot3Pop(D.kind === "arm" ? "팔 절단!<small>PART DESTROYED</small>" : "다리 절단!<small>자세 붕괴 — 목덜미를 노려라</small>", true);
     }
   }
+  // 컷신·대사 연출처럼 게임 루프가 멈춘 동안에도 HUD·록온 표시가 남지 않게 한다
+  setInterval(() => {
+    if (a3active()) return;
+    for (const id of ["a3hud", "a3lock", "a3warn", "a3dot0", "a3dot1", "a3dot2", "a3dot3", "a3dot4"]) {
+      const e = $(id);
+      if (e) e.style.display = "none";
+    }
+    $("a3vig").style.opacity = 0;
+    $("a3lines").style.opacity = 0;
+  }, 120);
+
+  (function cineHudLoop() {
+    const on = !!((typeof EPI !== "undefined" && EPI.on) || (typeof DLG !== "undefined" && DLG.on));
+    if (document.body && document.body.classList.contains("cutscene") !== on) document.body.classList.toggle("cutscene", on);
+    requestAnimationFrame(cineHudLoop);
+  })();
   function aot3Reload() {
     if (stage === 2 || P.blade >= 100 || P.sets <= 0 || SWAP.t < 1) return false;
     const e = $("a3rl");
@@ -37615,6 +37936,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   var frame = 0;
   function updateHUD(dt) {
     aot3Tick(dt);
+    ally3Tick(dt);
     const duelOn = stage === 2;
     $("hpB").style.width = Math.max(0, duelOn ? duel.me.hp / 1.5 : P.hp) + "%";
     $("rowGas").style.display = $("rowBlade").style.display = $("rowSpear").style.display = $("speed").style.display = duelOn || FLEE.on ? "none" : "";
