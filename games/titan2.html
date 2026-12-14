@@ -28303,7 +28303,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     model.position.y = (ud.hipY - MODELS.giant.scene.userData.hipY) * k;
     t.mixer = new AnimationMixer(model);
     t.acts = {};
-    for (const n of ["idle", "walk", "run"]) t.acts[n] = t.mixer.clipAction(MODELS.giant.animations.find((c) => c.name === n));
+    const ownA = src.animations && src.animations.length && src.animations.find((c) => c.name === "walk") ? src.animations : MODELS.giant.animations;
+    t.quad = vname === "cart";
+    for (const n of ["idle", "walk", "run"]) t.acts[n] = t.mixer.clipAction(ownA.find((c) => c.name === n) || MODELS.giant.animations.find((c) => c.name === n));
     t.cur = "idle";
     t.acts.idle.play();
     t.acts.idle.time = rand(0, 2);
@@ -28747,7 +28749,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     if (t.mode === "march") t.v = moving ? t.speed : 0;
     const ts = run ? t.v / (k * 3.3) : t.v / (k * 1.35);
     setAct(t, moving ? run ? "run" : "walk" : "idle", moving ? Math.max(0.25, ts) : 1);
-    t.body.rotation.x = lerp2(t.body.rotation.x, run && moving ? t.kind === "runner" ? 0.55 : 0.22 : 0, dt * 3);
+    t.body.rotation.x = lerp2(t.body.rotation.x, run && moving ? t.quad ? 0 : t.kind === "runner" ? 0.55 : 0.22 : 0, dt * 3);
     if (t.mode !== "march" && t.grabT < 0) {
       tmpF.set(Math.sin(t.yaw), 0, Math.cos(t.yaw));
       t.head.getWorldPosition(tmpS);
