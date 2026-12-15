@@ -29194,16 +29194,24 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     let o, base = key;
     if (!L || MODELS[key]) o = makeSoldier(key === "hero" ? null : key);
     else {
+      // 전용 모델이 없으면 얼굴 없는 검은 실루엣으로만 보인다(체격은 다르게)
       base = L.base.find((k) => MODELS[k]) || "hero";
       o = makeSoldier(base === "hero" ? null : base);
-      soldierTint(o, MAT_HAIR[base], L.hair);
       o.scale.setScalar(L.s);
+      const sil = new MeshBasicMaterial({ color: 1645084 });
+      o.traverse((m) => {
+        if (m.isMesh && m !== o.trail) {
+          m.material = sil;
+          m.castShadow = true;
+        }
+      });
+      o.sil = true;
     }
     if (ap) {
-      soldierTint(o, MAT_COAT[base], 2238764);
+      if (!o.sil) soldierTint(o, MAT_COAT[base], 2238764);
       const gm = new MeshStandardMaterial({ color: 1974050, metalness: 0.6, roughness: 0.45 });
       for (const sx of [-1, 1]) {
-        const g = new Mesh(new BoxGeometry(0.09, 0.2, 0.34), gm);
+        const g = new Mesh(new BoxGeometry(0.09, 0.2, 0.34), o.sil ? o.children[0].getObjectByProperty("isMesh", true).material : gm);
         g.position.set(sx * 0.27, -0.05, 0.02);
         o.add(g);
       }
