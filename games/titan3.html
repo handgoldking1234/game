@@ -29266,7 +29266,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     P.sigT = 15;
     flashT = 0.35;
     sfx("horn");
-    msg("결전의 신호! 15초간 공격력 상승 · 가스 무한", 2.5, "#ff9a5a");
+    msg(spearBarrage() ? "결전의 신호! 뇌창 일제 사출 · 15초간 공격력 상승 · 가스 무한" : "결전의 신호! 15초간 공격력 상승 · 가스 무한", 2.5, "#ff9a5a");
   }
   var AIM_OFF = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
   function aimAssist() {
@@ -29524,6 +29524,127 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   var spears = [];
   var spearGeo = new CylinderGeometry(0.12, 0.12, 2.4, 6);
   var spearMat = new MeshStandardMaterial({ color: 3816772, metalness: 0.7, emissive: 5579264 });
+  // ---- 뇌창 판정 보강: 웨이브형 초대형 일격 토벌 · 보스 증기 방어/그로기 · 장비 강화 · 일제 사출 ----
+  var SPEAR_MAX = 4;
+  var spearK = () => 1 + Math.min(SPEAR_MAX, CORPS.spearLv | 0) * 0.25; // 뇌창 강화 1단계마다 피해·폭발 반경 +25%
+  var BLASTS = [], BARR = { n: 0, t: 0 }, spV = new Vector3(), spDir = new Vector3(0, -1, 0);
+  // 대형 폭발 구체: 커지면서 사라진다
+  function blastBall(p, size, color) {
+    const m = new Mesh(new SphereGeometry(1, 20, 14), new MeshBasicMaterial({ color: color || 16757824, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false, fog: false }));
+    m.position.copy(p);
+    m.scale.setScalar(size * 0.25);
+    scene.add(m);
+    BLASTS.push({ m, t: 0, size, life: 0.6 });
+  }
+  function blastTick(dt) {
+    for (let i = BLASTS.length - 1; i >= 0; i--) {
+      const b = BLASTS[i], k = Math.min(1, (b.t += dt) / b.life);
+      b.m.scale.setScalar(b.size * (0.25 + 0.75 * (1 - (1 - k) * (1 - k))));
+      b.m.material.opacity = 0.9 * (1 - k) * (1 - k);
+      if (k >= 1) {
+        scene.remove(b.m);
+        b.m.geometry.dispose();
+        b.m.material.dispose();
+        BLASTS.splice(i, 1);
+      }
+    }
+  }
+  function blastClear() {
+    for (const b of BLASTS) scene.remove(b.m);
+    BLASTS.length = 0;
+    BARR.n = 0;
+  }
+  // 토벌 폭발: 폭발 구체 + 불꽃 + 증기 + 파편
+  function spearKillFx(p, big) {
+    const K = spearK(), s = (big ? 22 : 13) * K;
+    blastBall(p, s);
+    blastBall(p, s * 0.55, 16777180);
+    for (let i = 0; i < 20; i++) puff(p, rand(7, 11), rand(0.8, 1.4), 12, i % 3 ? 16756800 : 16773824, 0.9, 4);
+    for (let i = 0; i < 16; i++) puff(p, rand(10, 14), rand(2, 3), 10, 16777215, 0.6, 6);
+    for (let i = 0; i < 14; i++) puff(p, rand(0.9, 1.6), rand(0.9, 1.5), 18, i % 2 ? 13199962 : 9127187, 0.95, 9);
+    sfx("boomkill", 1);
+    shockRing(p, big ? 2 : 1.4);
+    shake = Math.max(shake, big ? 1.8 : 1.3);
+    flashT = Math.max(flashT, big ? 0.4 : 0.28);
+    hitStop = Math.max(hitStop, 0.08);
+  }
+  // 보스형(1:1 초대형 · 시조의 거인)에 뇌창이 명중했을 때
+  function spearBoss(t) {
+    const K = spearK();
+    t.nape.getWorldPosition(spV);
+    if (t.steamT > 0) { // 고열 증기 방어 중: 튕겨 나가고 피해는 10%만 들어간다
+      const d = 200 * K * 0.1;
+      t.nhp = Math.max(1, t.nhp - d);
+      dmgPop(Math.round(d * 12), spV, false);
+      sfx("clank");
+      shake = Math.max(shake, 0.4);
+      for (let i = 0; i < 8; i++) puff(spV, 1.2, 0.5, 9, 16769354, 0.9, 0.4);
+      const m = new Mesh(spearGeo, spearMat); // 튕겨 나가는 뇌창(터지지 않는다)
+      m.position.copy(spV);
+      scene.add(m);
+      spears.push({ m, v: new Vector3(-spDir.x * 60 + rand(-25, 25), 45, -spDir.z * 60 + rand(-25, 25)), life: 0.9, dud: true });
+      msg("증기에 뇌창이 튕겼다! 증기가 멎은 뒤에 노려라 (피해 10%)", 1.8, "#9fe8ff");
+      return;
+    }
+    if (t.grog && t.stun > 0) { // 그로기 중 2번째 명중: 대폭발과 함께 토벌
+      t.grog = false;
+      spearKillFx(spV, true);
+      dmgPop(9999, spV, true);
+      killTitan(t, 30, true);
+      return;
+    }
+    // 비방어 상태 1번째 명중: 부위 파괴 + 그로기(자세 붕괴)
+    t.grog = true;
+    t.stun = Math.max(t.stun, 10);
+    t.steamCd = Math.max(t.steamCd || 0, 12);
+    t.grabT = -1;
+    t.throwT = -1;
+    t.hitT = 0.5;
+    t.nhp = Math.max(1, Math.min(t.nhp, t.nhpMax * 0.5));
+    blastBall(spV, 10 * K);
+    for (let i = 0; i < 14; i++) puff(spV, rand(5, 8), rand(1.2, 2), 8, 16777215, 0.6, 5);
+    for (let i = 0; i < 10; i++) puff(spV, rand(0.9, 1.6), 1.1, 16, 13199962, 0.95, 8);
+    dmgPop(Math.round(200 * K * 12), spV, true);
+    sfx("crit", 1);
+    sfx("groan", dvol(t));
+    shockRing(spV, 1.6);
+    shake = Math.max(shake, 1.2);
+    slowT = Math.max(slowT, 0.25);
+    stamp("부위 파괴");
+    msg("목덜미가 터졌다! 그로기 — 일어나기 전에 뇌창을 한 발 더 꽂아라", 3, "#ffd060");
+  }
+  // 필살기(G): 공중으로 솟구쳐 뇌창 8발을 연속 사출한다 (탄약은 쓰지 않는다)
+  function spearBarrage() {
+    if (chapter < SPEAR_CH || stage === 2) return false;
+    BARR.n = 8;
+    BARR.t = 0.3;
+    P.vel.y = Math.max(P.vel.y, 20);
+    return true;
+  }
+  function barrageTick(dt) {
+    if (BARR.n <= 0) return;
+    BARR.t -= dt;
+    if (BARR.t > 0) return;
+    BARR.t = 0.14;
+    BARR.n--;
+    const m = new Mesh(spearGeo, spearMat);
+    m.position.copy(P.pos);
+    m.position.y += 1.2;
+    scene.add(m);
+    // 표적: 가까운 거인부터 차례로. 없으면 바라보는 쪽에 흩뿌린다
+    const list = titans.filter((t) => !t.dead && !t.removed && t.kind !== "ally" && t.g.position.distanceTo(P.pos) < 260).sort((a, b) => a.g.position.distanceTo(P.pos) - b.g.position.distanceTo(P.pos)).slice(0, 8);
+    if (list.length) list[BARR.n % list.length].nape.getWorldPosition(spV);
+    else {
+      camera.getWorldDirection(spV);
+      spV.multiplyScalar(80).add(P.pos);
+      spV.x += rand(-14, 14);
+      spV.y += rand(-6, 4);
+      spV.z += rand(-14, 14);
+    }
+    spears.push({ m, v: spV.sub(m.position).normalize().multiplyScalar(170).clone(), life: 2.2 });
+    sfx("launch", 0.8);
+    P.vel.y = Math.max(P.vel.y, 3); // 사출하는 동안 공중에 머문다
+  }
   function fireSpear() {
     if (P.spearCd > 0) return;
     if (P.spears <= 0) {
@@ -29544,8 +29665,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   function explode(p) {
     objBlast(p);
     finBlast(p);
-    for (let i = 0; i < 18; i++) puff(p, 7, 1, 9, i % 3 ? 16756800 : 16773824, 0.9, 4);
-    for (let i = 0; i < 8; i++) puff(p, 9, 2.2, 5, 5592405, 0.5, 3);
+    for (let i = 0; i < 18; i++) puff(p, 7 * spearK(), 1, 9 * spearK(), i % 3 ? 16756800 : 16773824, 0.9, 4);
+    for (let i = 0; i < 8; i++) puff(p, 9 * spearK(), 2.2, 5, 5592405, 0.5, 3);
+    blastBall(p, 5 * spearK());
     sfx("boom");
     const d = p.distanceTo(P.pos);
     shake = Math.max(shake, clamp2(1 - d / 120, 0, 1) * 0.8);
@@ -29554,11 +29676,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     let any = false;
     for (const t of titans) {
       if (t.dead || t.kind === "ally") continue;
+      const K = spearK(), R = (2.6 + 1.7 * t.s) * K, heavy = t.boss || t.kind === "colossal";
       t.nape.getWorldPosition(tmpV);
-      if (tmpV.distanceTo(p) < 2.6 + 1.7 * t.s) {
-        damageTitan(t, 170, 30, true);
+      let hit = tmpV.distanceTo(p) < R;
+      if (!hit && heavy && t.head) hit = t.head.getWorldPosition(spV).distanceTo(p) < R; // 초대형·보스는 두부 명중도 인정
+      if (hit) {
+        if (t.boss) spearBoss(t);
+        else if (t.kind === "colossal") { // 웨이브형 방벽의 초대형 거인: 방어력 무시, 한 발에 토벌
+          spearKillFx(tmpV, false);
+          dmgPop(9999, tmpV, true);
+          killTitan(t, 30, true);
+        } else damageTitan(t, 170 * K, 30, true);
         any = true;
-      } else if (Math.hypot(p.x - t.g.position.x, p.z - t.g.position.z) < 3 * t.s && p.y < t.H * 1.05 && t.stun <= 0) {
+      } else if (Math.hypot(p.x - t.g.position.x, p.z - t.g.position.z) < 3 * t.s * K && p.y < t.H * 1.05 && t.stun <= 0) {
         t.stun = 2.5;
         any = true;
         msg("\uBA85\uC911! \uAE09\uC18C\uB294 \uBAA9\uB35C\uBBF8\uB2E4", 1, "#ffd060");
@@ -29567,9 +29697,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     return any;
   }
   function updateSpears(dt) {
+    blastTick(dt);
+    barrageTick(dt);
     for (let i = spears.length - 1; i >= 0; i--) {
       const s2 = spears[i];
       s2.life -= dt;
+      if (s2.dud) { // 증기에 튕겨 나간 뇌창: 빙글 돌며 떨어지고 터지지 않는다
+        s2.v.y -= 60 * dt;
+        s2.m.position.addScaledVector(s2.v, dt);
+        s2.m.rotation.x += dt * 14;
+        s2.m.rotation.z += dt * 9;
+        if (s2.life <= 0) {
+          scene.remove(s2.m);
+          spears.splice(i, 1);
+        }
+        continue;
+      }
       s2.v.y -= 6 * dt;
       const step = s2.v.length() * dt;
       tmpDir.copy(s2.v).normalize();
@@ -29584,12 +29727,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
           if (t.dead || t.kind === "ally") continue;
           t.nape.getWorldPosition(tmpV);
           if (tmpV.distanceTo(s2.m.position) < 1.5 + 1.2 * t.s) boom = s2.m.position;
+          else if ((t.boss || t.kind === "colossal") && t.head && t.head.getWorldPosition(tmpV).distanceTo(s2.m.position) < 1.5 + 1.2 * t.s) boom = s2.m.position;
         }
         if (s2.life <= 0) boom = s2.m.position;
       }
       s2.m.quaternion.setFromUnitVectors(tmpV2.set(0, 1, 0), tmpDir);
       if (Math.random() < 0.8) puff(s2.m.position, 1.2, 0.5, 0.3, 14540253, 0.5, 0.3);
       if (boom) {
+        spDir.copy(tmpDir);
         explode(tmpH.copy(boom));
         scene.remove(s2.m);
         spears.splice(i, 1);
@@ -30884,23 +31029,585 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       setTimeout(fire, key === "boss" ? 1200 : 2500);
     }
   }
-  // ---- 6장 한지의 최후: 전투 중 "고열의 돌격" 대사와 연출 선택 ----
-  var HL = { pick: "" };
-  function hangeLastChoice() {
-    if (!running || ended || !CH[chapter] || !CH[chapter].hangeLast) return;
-    dlgPlay([["한지", "하하... 역시 거인은 정말 끝내주네!! 내 차례가 왔을 뿐이야! 멋대로 폼 잡게 놔둬!!"], ["나레이션", "한지가 불길 속으로 뛰어들어, 최전방 거인들의 발목을 차례로 베어 넘긴다."]], () => {
-      HL.pick = "A";
-      for (const t of titans) if (!t.dead) t.speed *= 0.55;
-      flashT = Math.max(flashT, 0.15);
-      msg("한지가 거인들의 발목을 베었다 — 거인들의 걸음이 느려졌다! 비행정이 뜰 때까지 버텨라", 3.2, "#ffb38a");
+  // ---- 3부 6장 한지의 최후: 전투 없이 진행되는 이벤트 컷신(4컷) ----
+  // 이 장에서는 게임 루프(플레이어 조작·동료 AI·거인 웨이브)가 돌지 않고, 아래 컷신만 자동으로 재생된다.
+  // 자막 대사가 나오는 곳:
+  //   컷1 = SCRIPT 6장 pre 전체 + HL6_TXT.launch   컷2 = HL6_TXT.fight + SCRIPT 6장 post 첫 줄
+  //   컷3 = HL6_TXT.takeoff(빈 대사틀)            컷4 = SCRIPT 6장 post 나머지
+  var HL6_TXT = {
+    launch: [["한지", "하하... 역시 거인은 정말 끝내주네!! 내 차례가 왔을 뿐이야! 멋대로 폼 잡게 놔둬!!"]],
+    fight: [["나레이션", "한지가 불길 속으로 뛰어들어, 최전방 거인들의 발목을 차례로 베어 넘긴다."]],
+    takeoff: [["나레이션", ""]]
+  };
+  var HL6 = { want: -1, on: false, lit: null };
+  var XP_SALUTE = { RightArm: QE(0, 70, 36), RightForeArm: QE(0, 124, 0), Head: QE(-4, 0, 0) };
+  var XP_LOOKUP = { Head: QE(-30, 0, 0), Spine1: QE(-8, 0, 0) };
+  var HL6_SKY_RED = [[0, "#170402"], [0.36, "#4f1109"], [0.47, "#c9481f"], [0.52, "#f08a3c"], [0.58, "#7a2a12"], [1, "#1c0906"]];
+  var HL6_SKY_GOLD = [[0, "#5a6fa8"], [0.3, "#c98f6a"], [0.44, "#ffc76e"], [0.51, "#fff0bf"], [0.57, "#f4b765"], [1, "#b9803f"]];
+  var HL6_GOLD = { sun: 16762986, si: 2.6, sky: 16770744, gnd: 12157502, hi: 1.45, fog: 15907180 };
+  var HL6_EMB = [16722450, 16734750, 16746026, 16760906];
+  var hl6A = new Vector3(), hl6B = new Vector3(), hl6P = new Vector3(), hl6Q = new Vector3(), hl6C = new Color();
+  var hl6E = (k) => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
+  // 세로 화면(휴대폰)에서는 좌우가 잘리지 않게 시야각을 넓힌다
+  var hl6Fov = (f) => camera.aspect >= 1.2 ? f : 2 * Math.atan(Math.tan(f * Math.PI / 360) * Math.min(2.6, 1.2 / camera.aspect)) * 180 / Math.PI;
+  var hl6Yaw = (dx, dz) => Math.atan2(-dx, -dz); // 병사 모델은 -z 쪽이 정면이다
+  function hl6Cap(l) {
+    if (!l || !l[1]) return "";
+    const w = l[0];
+    return canon(!w || w === "나레이션" ? l[1] : (w === "@" ? heroName() : w) + ": " + l[1]);
+  }
+  // 대사 목록 → [[나오는 시각, 자막]] · 글자 수에 맞춰 머무는 시간을 정한다
+  function hl6Caps(lines, t0) {
+    let t = t0;
+    const caps = [];
+    for (const l of lines || []) {
+      const s = hl6Cap(l);
+      caps.push([t, s]);
+      if (s) t += Math.min(7, Math.max(3.2, s.length * 0.11));
+    }
+    return { caps, end: t };
+  }
+  function hl6Say(S, T) {
+    while (S.ci < S.caps.length && T >= S.caps[S.ci][0]) {
+      const m = $("msg"), s = S.caps[S.ci++][1];
+      m.textContent = s;
+      m.style.opacity = s ? 1 : 0;
+    }
+  }
+  // 컷신 중에는 게임 루프가 멈춰 있으므로 입자·번쩍임·흔들림을 여기서 직접 돌린다
+  function hl6Fx(dt) {
+    updateParts(dt);
+    flashT = Math.max(0, flashT - dt);
+    hl6Flash(Math.min(1, flashT * 2.2));
+    if (shake > 0) {
+      shake = Math.max(0, shake - dt * 1.5);
+      camera.position.x += rand(-1, 1) * shake * 0.25;
+      camera.position.y += rand(-1, 1) * shake * 0.25;
+    }
+  }
+  // 컷신 전용 백색 섬광(시네마 모드에서는 HUD의 #flash가 숨겨진다)
+  function hl6Flash(o) {
+    let e = $("cutFlash");
+    if (!e) {
+      if (o <= 0) return;
+      e = document.createElement("div");
+      e.id = "cutFlash";
+      e.style.cssText = "position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6";
+      document.body.appendChild(e);
+    }
+    e.style.opacity = o;
+  }
+  function hl6LightSave() {
+    if (HL6.lit) return;
+    HL6.lit = { sc: sun.color.getHex(), si: sun.intensity, hc: hemi.color.getHex(), hg: hemi.groundColor.getHex(), hi: hemi.intensity, fc: scene.fog.color.getHex() };
+  }
+  function hl6LightRestore() {
+    const L = HL6.lit;
+    if (!L) return;
+    sun.color.setHex(L.sc);
+    sun.intensity = L.si;
+    hemi.color.setHex(L.hc);
+    hemi.groundColor.setHex(L.hg);
+    hemi.intensity = L.hi;
+    scene.fog.color.setHex(L.fc);
+    HL6.lit = null;
+  }
+  // k 0→1: 챕터 원래 조명에서 to(황금빛 노을) 톤으로 옮긴다
+  function hl6Tone(k, to) {
+    const L = HL6.lit;
+    if (!L) return;
+    sun.color.setHex(L.sc).lerp(hl6C.setHex(to.sun), k);
+    sun.intensity = L.si + (to.si - L.si) * k;
+    hemi.color.setHex(L.hc).lerp(hl6C.setHex(to.sky), k);
+    hemi.groundColor.setHex(L.hg).lerp(hl6C.setHex(to.gnd), k);
+    hemi.intensity = L.hi + (to.hi - L.hi) * k;
+    scene.fog.color.setHex(L.fc).lerp(hl6C.setHex(to.fog), k);
+  }
+  function hl6Sky(stops, R, fade) {
+    const cv = document.createElement("canvas");
+    cv.width = 64;
+    cv.height = 512;
+    const cx = cv.getContext("2d"), gr = cx.createLinearGradient(0, 0, 0, 512);
+    stops.forEach((s) => gr.addColorStop(s[0], s[1]));
+    cx.fillStyle = gr;
+    cx.fillRect(0, 0, 64, 512);
+    const tx = new CanvasTexture(cv);
+    tx.colorSpace = SRGBColorSpace;
+    const m = epiAdd(new Mesh(new SphereGeometry(R, 28, 18), new MeshBasicMaterial({ map: tx, side: BackSide, fog: false, transparent: !!fade, depthWrite: false })), 0, 0, 0);
+    if (fade) m.renderOrder = -10;
+    return m;
+  }
+  function hl6Ground(c) {
+    const m = epiAdd(new Mesh(new PlaneGeometry(420, 420), epiMat(c, true)), 0, -0.9, 0);
+    m.rotation.x = -Math.PI / 2;
+    return m;
+  }
+  // 격납고: 열린 쪽이 -z(전방, 거인이 오는 쪽)를 향한다. z0 = 문이 있는 앞면
+  function hl6Hangar(z0) {
+    const W = 24, H = 9, D = 16, c = 5984584, zc = z0 + D / 2;
+    scnBox(0.8, H, D, c, -W / 2, H / 2 - 0.9, zc);
+    scnBox(0.8, H, D, c, W / 2, H / 2 - 0.9, zc);
+    scnBox(W, H, 0.8, c, 0, H / 2 - 0.9, z0 + D);
+    scnBox(W + 0.8, 0.9, 0.9, 4010034, 0, H - 0.9, z0);
+    const roof = epiAdd(new Mesh(new CylinderGeometry(W / 2 + 0.5, W / 2 + 0.5, D, 20, 1, true, Math.PI / 2, Math.PI), new MeshStandardMaterial({ color: 7299671, roughness: 1, side: DoubleSide })), 0, H - 0.9, zc);
+    roof.rotation.x = Math.PI / 2;
+    roof.scale.z = 0.35;
+    for (let i = 0; i < 5; i++) scnBox(1.1, 0.9, 1.1, 6044204, -9 + i * 1.3 + rand(-0.2, 0.2), -0.45, z0 + 1.5 + rand(-0.5, 0.5), rand(0, 1));
+  }
+  // 비행정: 기수가 -x, 꼬리가 +x. props = 프로펠러(rotation.x로 돌린다)
+  function hl6Ship(x, y, z) {
+    const g = new Group(), hull = new MeshStandardMaterial({ color: 13619926, roughness: 0.6 }), dk = new MeshStandardMaterial({ color: 8159368, roughness: 0.7 });
+    const add = (geo, mat, px, py, pz) => {
+      const m = new Mesh(geo, mat);
+      m.position.set(px, py, pz);
+      m.castShadow = true;
+      g.add(m);
+      return m;
+    };
+    add(new CylinderGeometry(1.25, 0.9, 11, 12), hull, 0, 0, 0).rotation.z = Math.PI / 2;
+    add(new SphereGeometry(1.25, 12, 8), hull, -5.5, 0, 0);
+    add(new BoxGeometry(9, 0.6, 1.5), dk, 0, -1.05, 0);
+    add(new BoxGeometry(2.6, 0.3, 17), hull, -0.8, 1.9, 0);
+    add(new BoxGeometry(1.6, 2.2, 0.2), hull, 5, 1.3, 0);
+    add(new BoxGeometry(1.2, 0.15, 4.6), hull, 5, 0.6, 0);
+    g.props = [];
+    for (const s of [-1, 1]) {
+      add(new CylinderGeometry(0.45, 0.45, 1.7, 10), dk, -1.5, 2.25, s * 3.2).rotation.z = Math.PI / 2;
+      g.props.push(add(new BoxGeometry(0.08, 2.5, 0.24), dk, -2.45, 2.25, s * 3.2));
+      add(new BoxGeometry(0.2, 1.7, 0.2), dk, -0.8, 1, s * 3.2);
+      add(new BoxGeometry(3, 0.5, 0.7), hull, -0.6, -1.4, s * 5.6);
+      add(new BoxGeometry(0.15, 3.2, 0.15), dk, -0.6, 0.25, s * 5.6);
+    }
+    return epiAdd(g, x, y, z);
+  }
+  // 벽의 거인 무리: [x, z, 키] — +z(격납고 쪽)로 걸어온다
+  function hl6Titans(list) {
+    return list.map(([x, z, H]) => {
+      const t = makeTitan(H, "colossal");
+      epiAdd(t.g, x, -0.9, z);
+      t.g.rotation.y = 0;
+      t.acts.idle.stop();
+      t.acts.walk.play();
+      t.acts.walk.time = rand(0, 2);
+      t.hl = { kind: "", T: 0, y0: t.g.position.y, down: false };
+      return t;
     });
+  }
+  function hl6TitanTick(S, T, dt, speed) {
+    for (const t of S.tit) {
+      const h = t.hl;
+      if (!h.kind) {
+        t.mixer.update(dt * 0.8);
+        t.g.position.z += dt * speed;
+      } else if (h.kind === "nape") { // 목덜미를 베인 거인: 앞으로 쓰러진다
+        const k = Math.min(1, (T - h.T) * 0.5);
+        t.g.rotation.x = k * k * 1.45;
+        t.g.position.y = h.y0 - k * 0.6;
+        if (k < 1 && Math.random() < dt * 9) puff(hl6Q.set(t.g.position.x + rand(-2, 2), EPI_Y + rand(1, 2 + t.H * (1 - k)), t.g.position.z + rand(-2, 2) + t.H * 0.5 * k), rand(3, 5), 1.6, 2.5, 16777215, 0.5, 2);
+        if (k >= 1 && !h.down) {
+          h.down = true;
+          shake = Math.max(shake, 1.2);
+          sfx("boomkill", 0.7);
+          for (let i = 0; i < 12; i++) puff(hl6Q.set(t.g.position.x + rand(-5, 5), EPI_Y + rand(-0.5, 2), t.g.position.z + rand(2, t.H)), rand(3, 6), 2, 4, 12166284, 0.6, 1.5);
+        }
+      } else { // 발목을 베인 거인: 걸음을 멈추고 주저앉는다
+        const k = hl6E((T - h.T) / 1.1);
+        t.mixer.update(dt * 0.5 * (1 - k));
+        t.g.rotation.x = k * 0.16;
+        t.g.position.y = h.y0 - k * t.H * 0.06;
+      }
+    }
+  }
+  // 타격 지점: 목덜미(nape) 또는 발목(ankle)
+  function hl6Aim(t, kind, out) {
+    if (kind === "nape") t.nape.getWorldPosition(out);
+    else out.set(t.g.position.x + t.H * 0.07, t.g.position.y + t.H * 0.07, t.g.position.z - t.H * 0.02);
+    return out;
+  }
+  function hl6Wire() {
+    const l = new Line(new BufferGeometry().setFromPoints([new Vector3(), new Vector3()]), new LineBasicMaterial({ color: 1973790, fog: false }));
+    l.frustumCulled = false;
+    l.visible = false;
+    scene.add(l);
+    EPI.objs.push(l);
+    return l;
+  }
+  function hl6WireSet(l, a, b) {
+    const p = l.geometry.attributes.position;
+    p.setXYZ(0, a.x, a.y, a.z);
+    p.setXYZ(1, b.x, b.y, b.z);
+    p.needsUpdate = true;
+    l.visible = true;
+  }
+  // 붉은 불꽃 입자: p 둘레 r 안에서 초당 rate개
+  function hl6Embers(p, dt, rate, r) {
+    let n = rate * dt;
+    n = (n | 0) + (Math.random() < n % 1 ? 1 : 0);
+    for (let i = 0; i < n; i++) puff(hl6Q.set(p.x + rand(-r, r), p.y + rand(-r * 0.6, r), p.z + rand(-r, r)), rand(0.2, 0.45), rand(0.6, 1.3), 1.8, pick(HL6_EMB), 0.95, 2.2);
+  }
+  // 타격 이펙트: 번쩍임 + 흔들림 + 불꽃 파편 + 증기 + 퍼지는 충격 고리
+  function hl6Hit(S, p, big) {
+    flashT = Math.max(flashT, big ? 0.2 : 0.12);
+    shake = Math.max(shake, big ? 1 : 0.55);
+    sfx(big ? "crit" : "hard", 1);
+    for (let i = 0; i < (big ? 22 : 14); i++) puff(p, rand(0.35, 0.9), rand(0.45, 0.9), big ? 7 : 5, pick(HL6_EMB), 0.95, 2.5);
+    for (let i = 0; i < 5; i++) puff(p, rand(1.6, 2.8), 1.3, 2.2, 16777215, 0.55, 3);
+    const r = new Mesh(new RingGeometry(0.5, 0.75, 28), new MeshBasicMaterial({ color: 16773572, transparent: true, opacity: 0.95, side: DoubleSide, depthWrite: false, fog: false }));
+    r.position.copy(p);
+    scene.add(r);
+    EPI.objs.push(r);
+    S.rings.push({ m: r, t: 0 });
+  }
+  function hl6Rings(S, dt) {
+    for (const r of S.rings) {
+      if (!r.m.visible) continue;
+      r.t += dt;
+      r.m.scale.setScalar(1 + r.t * 22);
+      r.m.material.opacity = 0.95 * Math.max(0, 1 - r.t / 0.35);
+      r.m.lookAt(camera.position);
+      if (r.t > 0.35) r.m.visible = false;
+    }
+  }
+  // 환영으로 나타나는 인물: 노을빛 실루엣으로 바꾼다 (S.mats의 opacity로 서서히 드러낸다)
+  function hl6Glow(S, o) {
+    o.traverse((m) => {
+      if (!m.isMesh || m === o.trail) return;
+      m.material = new MeshBasicMaterial({ color: 14981710, transparent: true, opacity: 0, fog: false });
+      m.castShadow = false;
+      S.mats.push(m.material);
+    });
+  }
+
+  // 컷 1 — 출격: 격납고 앞 배웅(경례) → 한지 혼자 와이어를 쏘고 거인 무리를 향해 도약
+  function hl6Cut1(L) {
+    const ca = hl6Caps(L.c1a, 2.6), A = Math.max(ca.end, 9), cb = hl6Caps(L.c1b, A + 0.3), dur = Math.max(A + 7.4, cb.end + 0.4);
+    return {
+      cap: "", dur,
+      setup() {
+        hl6Sky(HL6_SKY_RED, 150);
+        hl6Ground(4860954);
+        hl6Hangar(9);
+        const S = { caps: ca.caps.concat(cb.caps), ci: 0, rings: [], hooked: false, shot: 0 };
+        S.ship = hl6Ship(0, 1, 3.4);
+        // 동료들: 격납고·비행정 앞에 서서 전방(-z)을 바라보는 대기 자세로 고정
+        S.lv = epiSoldier("levi", -1.5, -4.6, 0);
+        S.ar = epiSoldier("hero", 0, -4.4, 0);
+        S.mk = epiSoldier("scout", 1.5, -4.6, 0);
+        S.h = epiSoldier("hange", 0, -7.4, Math.PI);
+        for (const o of [S.lv, S.ar, S.h]) {
+          o.xq = XP_SALUTE;
+          o.xqW = 0;
+        }
+        S.tit = hl6Titans([[-22, -52, 24], [-9, -58, 26], [4, -50, 24], [17, -57, 26], [30, -52, 24], [-34, -60, 24]]);
+        S.w = [hl6Wire(), hl6Wire()];
+        S.from = S.h.position.clone();
+        S.cl = new Vector3(0, EPI_Y + 2.2, 1);
+        return S;
+      },
+      update(T, dt, S) {
+        const h = S.h, tl = T - (A + 1.6);
+        hl6Say(S, T);
+        hl6TitanTick(S, T, dt, 1.2);
+        for (const p of S.ship.props) p.rotation.x += dt * 5;
+        // 경례: 한지가 먼저, 리바이·아르민이 받는다
+        if (h.xq === XP_SALUTE) h.xqW = hl6E((T - 3) / 0.5) * (1 - hl6E((T - (A - 0.5)) / 0.4));
+        S.lv.xqW = S.ar.xqW = hl6E((T - 3.8) / 0.5) * (1 - hl6E((T - (A + 0.3)) / 0.5));
+        if (tl < 0) h.rotation.y = Math.PI * (1 - hl6E((T - A) / 0.7)); // 돌아서서 전방을 본다
+        const an = S.tit[2].nape.getWorldPosition(hl6A);
+        // 와이어 발사: 두 줄이 거인의 목덜미까지 뻗는다
+        if (T >= A + 1.05) {
+          const x = Math.min(1, (T - (A + 1.05)) / 0.35);
+          if (!S.hooked) {
+            S.hooked = true;
+            sfx("hook", 1);
+          }
+          for (let i = 0; i < 2; i++) {
+            hl6B.set(h.position.x + (i ? 0.22 : -0.22), h.position.y - 0.1, h.position.z);
+            hl6P.copy(an);
+            if (i) hl6P.x += 1.4;
+            hl6P.lerpVectors(hl6B, hl6P, x);
+            hl6WireSet(S.w[i], hl6B, hl6P);
+          }
+        }
+        // 도약: 혼자서 거인 무리 쪽으로 날아간다
+        if (tl >= 0) {
+          const k = Math.min(1, tl / 5.4);
+          hl6B.set(an.x * 0.85, an.y - 4, an.z + 9);
+          h.position.lerpVectors(S.from, hl6B, k * k);
+          h.position.y += Math.sin(Math.PI * Math.min(1, k * 1.15)) * 3.2;
+          if (h.xq !== POSE_AIR) {
+            h.xq = POSE_AIR;
+            h.xqW = 0;
+          }
+          h.xqW = Math.min(1, h.xqW + dt * 5);
+          h.rotation.set(0, hl6Yaw(hl6B.x - S.from.x, hl6B.z - S.from.z), 0);
+          h.rotateX(-0.55 * Math.min(1, tl * 2));
+          if (Math.random() < dt * 30) puff(hl6Q.set(h.position.x, h.position.y - 0.2, h.position.z + 0.6), rand(0.4, 0.8), 0.5, 0.6, 16777215, 0.6, 0.4);
+          hl6Embers(h.position, dt, 16, 1.2);
+        }
+        if (Math.random() < dt * 18) puff(hl6Q.set(rand(-22, 22), EPI_Y + rand(0, 7), rand(-34, -9)), rand(0.2, 0.4), rand(0.8, 1.6), 1.5, pick(HL6_EMB), 0.9, 2.4);
+        if (Math.random() < dt * 8) puff(hl6Q.set(rand(-34, 34), EPI_Y + rand(0, 6), S.tit[0].g.position.z + rand(-6, 8)), rand(3, 6), 2.2, 2, 16777215, 0.45, 2.5);
+        if (T < 2.6) { // 도입: 격납고·비행정·동료들을 한 화면에
+          const v = hl6E(T / 2.6);
+          camera.position.set(-10 + 1.5 * v, EPI_Y + 5.5 - 0.7 * v, -17 + 1.5 * v);
+          S.cl.set(0, EPI_Y + 2.2, 1);
+          camera.fov = hl6Fov(50);
+        } else { // 동료들의 어깨 너머로 한지를 본다 → 도약하면 따라간다
+          const v = hl6E((T - 2.6) / (A - 1.6)), f = tl > 0 ? hl6E(tl / 3) : 0;
+          camera.position.set(1.3 + 0.5 * f, EPI_Y + 1.5 - 0.2 * v + 1.6 * f, -2 - 0.6 * v - 0.6 * f);
+          hl6P.set(0, EPI_Y + 0.55, -7.4);
+          if (tl > 0) hl6P.lerp(h.position, Math.min(1, tl / 0.9));
+          if (S.shot !== 1) {
+            S.shot = 1;
+            S.cl.copy(hl6P);
+          }
+          S.cl.lerp(hl6P, Math.min(1, dt * 5));
+          camera.fov = hl6Fov(42 + 8 * f);
+        }
+        tmpV2.copy(S.cl);
+        hl6Fx(dt);
+      }
+    };
+  }
+
+  // 컷 2 — 단독 회전 베기: 한지 혼자 거인들의 발목·목덜미를 번갈아 타격, 붉은 불꽃 입자가 강하게 흩날린다
+  function hl6Cut2(L) {
+    const cp = hl6Caps(L.c2, 0.4), SEG = 1.85, T0 = 0.7, N = 6, dur = Math.max(T0 + SEG * N + 2.8, cp.end + 0.4);
+    return {
+      cap: "", dur,
+      setup() {
+        hl6Sky(HL6_SKY_RED, 150);
+        hl6Ground(4860954);
+        const S = { caps: cp.caps, ci: 0, rings: [], done: 0, yaw: 0, cp: null };
+        S.tit = hl6Titans([[-14, -24, 22], [-5, -34, 24], [5, -23, 22], [14, -33, 24], [23, -22, 22], [10, -44, 25]]);
+        S.h = epiSoldier("hange", 0, -6, 0);
+        S.h.position.y = EPI_Y + 9;
+        S.h.xq = POSE_AIR;
+        S.h.xqW = 1;
+        S.a = S.h.position.clone();
+        S.prev = S.h.position.clone();
+        S.cl = S.h.position.clone();
+        S.w = [hl6Wire(), hl6Wire()];
+        return S;
+      },
+      update(T, dt, S) {
+        const h = S.h, s = (T - T0) / SEG, i = Math.floor(s), k = s - i, u = T - (T0 + SEG * N);
+        hl6Say(S, T);
+        // 구간이 끝날 때마다 타격: 짝수 번째 = 발목, 홀수 번째 = 목덜미
+        while (S.done < Math.min(i, N)) {
+          const j = S.done++, t = S.tit[j], kind = j % 2 ? "nape" : "ankle";
+          hl6Aim(t, kind, hl6A);
+          hl6Hit(S, hl6A, kind === "nape");
+          t.hl.kind = kind;
+          t.hl.T = T;
+          S.a.copy(hl6A);
+        }
+        let slash = false, wire = false;
+        if (i >= 0 && i < N) {
+          const B = hl6Aim(S.tit[i], i % 2 ? "nape" : "ankle", hl6B), e = k * k * (1.7 - 0.7 * k);
+          const dx = B.x - S.a.x, dz = B.z - S.a.z, len = Math.hypot(dx, dz) || 1, sw = Math.sin(Math.PI * k), side = i % 2 ? 1 : -1;
+          h.position.lerpVectors(S.a, B, e);
+          h.position.x += -dz / len * sw * 4.5 * side; // 거인 사이를 휘돌아 들어가는 궤적
+          h.position.z += dx / len * sw * 4.5 * side;
+          h.position.y += sw * (3 + Math.abs(B.y - S.a.y) * 0.12);
+          slash = k > 0.76 || i > 0 && k < 0.1;
+          if (k < 0.72) {
+            wire = true;
+            for (let q = 0; q < 2; q++) {
+              hl6P.set(h.position.x + (q ? 0.22 : -0.22), h.position.y - 0.1, h.position.z);
+              hl6A.copy(B);
+              if (q) hl6A.y += 1.2;
+              hl6WireSet(S.w[q], hl6P, hl6A);
+            }
+          }
+        } else if (i >= N) { // 마지막 타격 뒤: 불길 속으로 떠오른다
+          h.position.set(S.a.x + u * 0.8, S.a.y + 2.5 * Math.sin(Math.min(1, u / 1.6) * Math.PI / 2), S.a.z + u * 1.5);
+        }
+        if (!wire) S.w[0].visible = S.w[1].visible = false;
+        h.position.y = Math.max(EPI_Y + 0.2, h.position.y);
+        hl6P.subVectors(h.position, S.prev);
+        if (hl6P.lengthSq() > 1e-6) S.yaw += angDiff(hl6Yaw(hl6P.x, hl6P.z), S.yaw) * Math.min(1, dt * 12);
+        S.prev.copy(h.position);
+        h.rotation.set(0, S.yaw, 0);
+        h.rotateX(i >= N ? -0.15 : -0.6);
+        if (i >= 0 && i < N && k > 0.5) h.rotateZ((k - 0.5) * 2 * Math.PI * 4 * (i % 2 ? 1 : -1)); // 공중 회전(두 바퀴) 뒤 베기
+        h.xq = slash ? POSE_SLASH : POSE_AIR;
+        h.xqW = 1;
+        h.trail.material.opacity = slash ? 0.85 : 0;
+        hl6Embers(h.position, dt, i >= N ? 110 : 80, 1.5); // 한지 주변의 붉은 불꽃 입자
+        if (Math.random() < dt * 18) puff(hl6Q.set(h.position.x + rand(-16, 16), EPI_Y + rand(0, 8), h.position.z + rand(-16, 16)), rand(0.2, 0.4), rand(0.8, 1.6), 1.5, pick(HL6_EMB), 0.9, 2.4);
+        if (Math.random() < dt * 6) puff(hl6Q.set(rand(-26, 26), EPI_Y + rand(0, 5), rand(-46, -12)), rand(3, 6), 2.2, 2, 16777215, 0.4, 2.5);
+        hl6TitanTick(S, T, dt, 1);
+        hl6Rings(S, dt);
+        // 카메라: 한지를 중심으로 천천히 돌며 따라간다
+        const a = 0.9 + T * 0.2, R = 11 - 2 * Math.sin(T * 0.5) + (i >= N ? 6 * hl6E(u / 2.5) : 0);
+        hl6P.set(h.position.x + Math.sin(a) * R, Math.max(EPI_Y + 0.3, h.position.y + 2.2 + 2 * Math.sin(T * 0.37)), h.position.z + Math.cos(a) * R);
+        if (!S.cp) S.cp = hl6P.clone();
+        S.cp.lerp(hl6P, Math.min(1, dt * 2.6));
+        for (const t of S.tit) { // 카메라가 거인 몸속으로 파고들지 않게 밀어낸다
+          const cx = S.cp.x - t.g.position.x, cz = S.cp.z - t.g.position.z, d = Math.hypot(cx, cz) || 1, r = t.H * 0.26;
+          if (d < r && !t.hl.down) {
+            S.cp.x = t.g.position.x + cx / d * r;
+            S.cp.z = t.g.position.z + cz / d * r;
+          }
+        }
+        camera.position.copy(S.cp);
+        S.cl.lerp(h.position, Math.min(1, dt * 7));
+        tmpV2.copy(S.cl);
+        camera.fov = hl6Fov(58);
+        hl6Fx(dt);
+      }
+    };
+  }
+
+  // 컷 3 — 비행정 이륙: 격납고 앞에서 비행정이 떠오르고, 올려다보는 리바이·아르민·미카사를 클로즈업
+  function hl6Cut3(L) {
+    const cp = hl6Caps(L.c3, 0.5), dur = Math.max(10.5, cp.end + 0.5), SW = 5.2;
+    return {
+      cap: "", dur,
+      setup() {
+        hl6Sky(HL6_SKY_RED, 150);
+        hl6Ground(4860954);
+        hl6Hangar(9);
+        const S = { caps: cp.caps, ci: 0 };
+        S.ship = hl6Ship(0, 1, 3.4);
+        S.cast = [epiSoldier("levi", -1.5, -3.3, Math.PI), epiSoldier("hero", 0, -3.1, Math.PI), epiSoldier("scout", 1.5, -3.3, Math.PI)];
+        for (const o of S.cast) {
+          o.xq = XP_LOOKUP;
+          o.xqW = 0;
+        }
+        return S;
+      },
+      update(T, dt, S) {
+        const sh = S.ship, u = Math.max(0, T - 1.6), sy = 1 + 0.5 * u + 0.55 * u * u, idle = T < 1.6;
+        hl6Say(S, T);
+        for (const p of sh.props) p.rotation.x += dt * (6 + Math.min(34, T * 14));
+        sh.position.set(idle ? rand(-0.03, 0.03) : 0, EPI_Y + sy + (idle ? rand(-0.02, 0.02) : 0), 3.4 + 0.12 * u * u);
+        sh.rotation.z = -Math.min(0.14, u * 0.03);
+        if (sy < 9 && Math.random() < dt * 26) puff(hl6Q.set(rand(-6, 6), EPI_Y - 0.6, 3.4 + rand(-3, 3)), rand(1.5, 3), 1.4, 3.5, 13350298, 0.5, 0.8);
+        if (Math.random() < dt * 10) puff(hl6Q.set(rand(-5, 5), EPI_Y + rand(-0.5, 2.5), rand(-6, -1)), rand(0.12, 0.25), rand(0.9, 1.6), 0.8, pick(HL6_EMB), 0.85, 1.2);
+        const lk = hl6E((T - 1.8) / 2.4); // 떠오르는 비행정을 따라 고개를 든다
+        for (const o of S.cast) o.xqW = lk;
+        if (T < SW) {
+          const v = hl6E(T / SW);
+          camera.position.set(-8.5 + 0.9 * v, EPI_Y + 0.2 + 0.3 * v, -10.5 + 0.9 * v);
+          tmpV2.set(0, EPI_Y + 1.5 + (sy - 1) * 0.55, 2.5);
+          camera.fov = hl6Fov(50);
+        } else { // 클로즈업: 리바이 → 아르민 → 미카사 순으로 천천히 훑는다
+          const x = -1.7 + 3.4 * hl6E((T - SW) / (dur - SW));
+          camera.position.set(x, EPI_Y + 0.3, -1.55);
+          tmpV2.set(x * 0.92, EPI_Y + 0.52, -3.2);
+          camera.fov = hl6Fov(30);
+        }
+        hl6Fx(dt);
+      }
+    };
+  }
+
+  // 컷 4 — 재회: 하늘·조명이 황금빛 노을로 바뀌고, 에르빈과 한지가 마주 서는 엔딩 구도
+  function hl6Cut4(L) {
+    const cp = hl6Caps(L.c4, 1.2), dur = Math.max(14, cp.end + 1.2), W0 = 1.4, W1 = 5.4;
+    return {
+      cap: "", dur,
+      setup() {
+        const S = { caps: cp.caps, ci: 0, mats: [], walk: 0 };
+        hl6Sky(HL6_SKY_GOLD, 150);
+        S.red = hl6Sky(HL6_SKY_RED, 140, true); // 붉은 하늘이 걷히며 노을이 드러난다
+        S.gnd = hl6Ground(4860954);
+        S.sun = epiAdd(new Mesh(new SphereGeometry(8, 24, 16), new MeshBasicMaterial({ color: 16774872, transparent: true, opacity: 0, fog: false, depthWrite: false })), 18, 5, -95);
+        S.h = epiSoldier("hange", -4.2, 0.2, hl6Yaw(1, 0));
+        S.h.xq = XP_SALUTE;
+        S.h.xqW = 0;
+        // 에르빈: m_erwin 모델이 있으면 그대로 쓰고, 없으면 노을빛 실루엣으로 세운다
+        S.e = epiSoldier(MODELS.erwin ? "erwin" : MODELS.reiner ? "reiner" : "hero", 1.25, 0, hl6Yaw(-1, 0));
+        S.e.scale.setScalar(1.06);
+        if (!MODELS.erwin) hl6Glow(S, S.e);
+        // 먼저 간 조사병단 동료들: 에르빈 뒤에서 한지를 맞이한다
+        [[2.8, -1.7, "sasha"], [3.5, -0.5, "hero"], [3.1, 1, "hero"], [4.3, 2, "hero"], [4.5, -2.6, "hero"]].forEach(([x, z, key], i) => {
+          const o = epiSoldier(key, x, z, hl6Yaw(-1 - x, -z), i % 2 ? XP_WAVE : null);
+          if (i % 2) o.wave = rand(0, 6);
+          o.scale.setScalar(rand(0.96, 1.05));
+          hl6Glow(S, o);
+        });
+        return S;
+      },
+      update(T, dt, S) {
+        const h = S.h, k = hl6E((T - 0.6) / 3.2), g = hl6E((T - 2) / 2.6) * 0.92;
+        hl6Say(S, T);
+        // 하늘·조명·안개·땅을 따뜻한 황금빛 노을 톤으로 전환
+        S.red.material.opacity = 1 - k;
+        S.sun.material.opacity = k;
+        hl6Tone(k, HL6_GOLD);
+        S.gnd.material.color.setHex(4860954).lerp(hl6C.setHex(14201960), k);
+        for (const m of S.mats) m.opacity = g;
+        if (T < 2.8 && Math.random() < dt * 16) puff(hl6Q.set(rand(-7, 5), EPI_Y + rand(-0.5, 2.5), rand(-3, 3)), rand(2, 4), 1.6, 1.5, 16777215, 0.5, 1.5);
+        if (k > 0.5 && Math.random() < dt * 12) puff(hl6Q.set(rand(-4, 6), EPI_Y + rand(-0.6, 2.2), rand(-3.5, 3)), rand(0.1, 0.2), 1.8, 0.4, 16773296, 0.9, 0.6);
+        // 한지가 에르빈 앞까지 걸어가 경례한다
+        if (S.walk === 0 && T >= W0) {
+          S.walk = 1;
+          h.acts.Idle.fadeOut(0.3);
+          h.acts.Run.reset().fadeIn(0.3).play();
+          h.acts.Run.timeScale = 0.5;
+        }
+        if (S.walk === 1 && T >= W1) {
+          S.walk = 2;
+          h.acts.Run.fadeOut(0.4);
+          h.acts.Idle.reset().fadeIn(0.4).play();
+        }
+        h.position.x = -4.2 + 3.35 * Math.min(1, Math.max(0, (T - W0) / (W1 - W0)));
+        h.xqW = hl6E((T - (W1 + 0.5)) / 0.5) * (1 - hl6E((T - (W1 + 3.2)) / 0.6));
+        if (T < W1 + 0.4) { // 한지의 어깨 너머로 기다리는 사람들을 본다
+          camera.position.set(h.position.x - 2.7, EPI_Y + 0.8, 2);
+          tmpV2.set(1.3, EPI_Y + 0.5, 0);
+          camera.fov = hl6Fov(44);
+        } else { // 엔딩 구도: 마주 선 두 사람을 옆에서, 천천히 다가간다
+          const v = hl6E((T - (W1 + 0.4)) / Math.max(1, dur - (W1 + 0.4)));
+          camera.position.set(0.5, EPI_Y + 0.7, 5.6 - 1.3 * v);
+          tmpV2.set(0.5, EPI_Y + 0.85, 0);
+          camera.fov = hl6Fov(34);
+        }
+        hl6Fx(dt);
+      }
+    };
+  }
+
+  function hl6Run(ci) {
+    HL6.on = true;
+    hl6LightSave();
+    INTRO.on = false;
+    hook.state = "off";
+    P.vel.set(0, 0, 0);
+    const sc = scriptFor(ci), pre = sc.pre || [], post = sc.post || [];
+    const L = { c1a: pre, c1b: HL6_TXT.launch, c2: HL6_TXT.fight.concat(post.slice(0, 1)), c3: HL6_TXT.takeoff, c4: post.slice(1) };
+    epiRun([hl6Cut1(L), hl6Cut2(L), hl6Cut3(L), hl6Cut4(L)], () => hl6Finish(ci));
+  }
+  // 컷신이 끝나면 전투 없이 챕터를 마친다
+  function hl6Finish(ci) {
+    hl6LightRestore();
+    flashT = shake = 0;
+    hl6Flash(0);
+    HL6.on = false;
+    if (chapter !== ci) return;
+    ended = true;
+    if (STORY.on && hasNext()) return void storyStart(ci + 1);
+    running = false;
+    unlock();
+    showOverlay(`<h1 class="sm">챕터 클리어!</h1><div class="sub">${CH[ci].name} 완료</div>` + (hasNext() ? `<div class="btns"><button data-ch="${ci + 1}">다음: ${CH[ci + 1].name}</button></div>` : stageBtns()));
+  }
+  // tick()에서 매 프레임 부른다: 6장이 시작되면 다른 연출이 끝나는 대로 컷신을 건다
+  function hl6Poll() {
+    if (!running || paused || ended) return;
+    if (!CH[chapter] || !CH[chapter].hangeLast || chapter !== HL6.want) return void (HL6.want = -1);
+    if (EPI.on || DLG.on || CUT.on || SORTIE.on || ENDSC.on || TALK.on) return;
+    HL6.want = -1;
+    hl6Run(chapter);
   }
   function startChapter(ci) {
     ally3Clear();
-    if (CH[ci] && CH[ci].hangeLast) {
-      HL.pick = "";
-      setTimeout(() => chapter === ci && hangeLastChoice(), 14000);
-    }
+    blastClear();
+    hl6LightRestore();
+    HL6.on = false;
+    HL6.want = CH[ci] && CH[ci].hangeLast ? ci : -1; // 6장: 전투 대신 이벤트 컷신 (tick의 hl6Poll이 시작한다)
     chapter = ci;
     const C = CH[ci], n = C.type;
     stage = n;
@@ -32151,11 +32858,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   }
   function epiCard() {
     if (!EPI.pending) return;
-    if (!FLEE.on && !CH[chapter].train) setTimeout(() => running && notice(`소속: ${CORPS_OF(HEROKEY)} · ${heroName()}`), 2600);
+    if (!FLEE.on && !CH[chapter].train && !CH[chapter].hangeLast) setTimeout(() => running && notice(`소속: ${CORPS_OF(HEROKEY)} · ${heroName()}`), 2600);
     EPI.pending = false;
     INTRO.on = true;
     INTRO.T = 0;
-    if (stage !== 2) setTimeout(() => running && !ended && notice(FLEE.on ? "도망쳐라! 하늘색 빛기둥이 피난선이다" : IS_TOUCH ? "'기술' 버튼: 말 · 강화 · 무기 바꾸기 · 아이템" : "N 말 · U 강화 · J 쏘기 · K 무기 바꾸기" + (WEAPON[HEROKEY] ? ` (${WEAPON[HEROKEY].name})` : "")), 12e3);
+    if (stage !== 2 && !CH[chapter].hangeLast) setTimeout(() => running && !ended && notice(FLEE.on ? "도망쳐라! 하늘색 빛기둥이 피난선이다" : IS_TOUCH ? "'기술' 버튼: 말 · 강화 · 무기 바꾸기 · 아이템" : "N 말 · U 강화 · J 쏘기 · K 무기 바꾸기" + (WEAPON[HEROKEY] ? ` (${WEAPON[HEROKEY].name})` : "")), 12e3);
     reAnim("epi").innerHTML = `<small>EPISODE ${chapter + 1} · ${[854, 854, 854, 854, 854, 854, 854, 854, 854, 857][chapter] || ""}년</small><b>${canon(CH[chapter].name).replace(/^CHAPTER \d+ · /, "")}</b>`;
     $("roster").innerHTML = scouts.map((s, i) => {
       const k = SCOUT_KEYS[i % SCOUT_KEYS.length];
@@ -33140,6 +33847,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     CORPS.wireLv = Math.min(20, sv.wireLv | 0);
     CORPS.durLv = Math.min(20, sv.durLv | 0);
     CORPS.horseLv = Math.min(10, sv.horseLv | 0);
+    CORPS.spearLv = Math.min(4, sv.spearLv | 0);
     CORPS.ab = Object.assign({ b: "", g: "" }, sv.ab || {});
     CORPS.own = Array.isArray(sv.own) ? sv.own : [];
     CORPS.mat = sv.mat | 0;
@@ -33148,7 +33856,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   }
   function corpsSave() {
     try {
-      localStorage.setItem("titan_corps", JSON.stringify({ lv: CORPS.lv, mat: CORPS.mat, friend: CORPS.friend, gasLv: CORPS.gasLv, wireLv: CORPS.wireLv, durLv: CORPS.durLv, horseLv: CORPS.horseLv, ab: CORPS.ab, own: CORPS.own }));
+      localStorage.setItem("titan_corps", JSON.stringify({ lv: CORPS.lv, mat: CORPS.mat, friend: CORPS.friend, gasLv: CORPS.gasLv, wireLv: CORPS.wireLv, durLv: CORPS.durLv, horseLv: CORPS.horseLv, spearLv: CORPS.spearLv | 0, ab: CORPS.ab, own: CORPS.own }));
     } catch (e) {
     }
   }
@@ -33177,15 +33885,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     ["durLv", "칼날 내구", (l) => `칼날이 ${l * 3}% 덜 닳는다`],
     ["gasLv", "가스통", (l) => `가스를 ${l * 3}% 덜 쓴다`],
     ["wireLv", "와이어", (l) => `당기는 힘 +${l * 3}%`],
-    ["horseLv", "말", (l) => l ? `갑옷 말 · 빠르기 +${l * 4}%` : "보통 말"]
+    ["horseLv", "말", (l) => l ? `갑옷 말 · 빠르기 +${l * 4}%` : "보통 말"],
+    ["spearLv", "뇌창", (l) => `폭발 피해·반경 +${l * 25}%`]
   ];
+  var upgMax = (k) => k === "horseLv" ? 10 : k === "spearLv" ? SPEAR_MAX : 20;
   var UPG = { on: false };
   var upgCost = (k) => 12 + (CORPS[k] | 0) * 6;
   function upgDraw() {
     const el = $("upg");
     if (!el) return;
     el.innerHTML = `<div style="font-size:19px;font-weight:800;margin-bottom:4px">장비 강화</div><div style="font-size:13px;opacity:.8;margin-bottom:10px">가진 재료 <b style="color:#ffd27a">${CORPS.mat}</b>개 · 거인을 쓰러뜨리면 재료를 얻는다</div>` + UPG_LIST.map((u) => {
-      const mx = u[0] === "horseLv" ? 10 : 20, l = CORPS[u[0]] | 0, c = upgCost(u[0]), ok = l < mx && CORPS.mat >= c;
+      const mx = upgMax(u[0]), l = CORPS[u[0]] | 0, c = upgCost(u[0]), ok = l < mx && CORPS.mat >= c;
       return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(217,183,122,.3)"><div style="flex:1;min-width:0"><div style="font-weight:800">${u[1]} <span style="color:#ffd27a">Lv.${l}</span></div><div style="font-size:12px;opacity:.8">${u[2](l)}${l < mx ? " → " + u[2](l + 1) : " (최고)"}</div></div><button data-upg="${u[0]}" ${ok ? "" : "disabled"} style="padding:8px 12px;border-radius:8px;border:0;background:${ok ? "#b4522a" : "#4a3a2c"};color:#fff;font-weight:800;cursor:${ok ? "pointer" : "default"};opacity:${ok ? 1 : 0.55};white-space:nowrap">${l >= mx ? "최고" : "강화 · 재료 " + c}</button></div>`;
     }).join("") + ["b", "g"].map((sl) => `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(217,183,122,.5);font-weight:800">${sl === "b" ? "칼날 능력" : "기동장치 능력"} <span style="font-size:12px;font-weight:600;opacity:.75">· 하나만 장착 · 처음 열 때 재료 ${ABL_COST}</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">` + ABL_LIST.filter((a) => a[0] === sl).map((a) => {
       const own = CORPS.own.includes(a[1]), on = ABL(sl) === a[1], can = own || CORPS.mat >= ABL_COST;
@@ -33237,7 +33947,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         return void upgDraw();
       }
       const c = upgCost(k);
-      if ((CORPS[k] | 0) >= (k === "horseLv" ? 10 : 20) || CORPS.mat < c) return;
+      if ((CORPS[k] | 0) >= upgMax(k) || CORPS.mat < c) return;
       CORPS.mat -= c;
       CORPS[k] = (CORPS[k] | 0) + 1;
       CORPS.tip = false;
@@ -34405,7 +35115,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     S.forEach((s) => SCRIPT.push(s));
     BGM.byCh = ["final", "feuer", "void", "void", "feuer", "final", "void", "final", "march", "march"];
     // 6장: 한지의 최후 (사용자 스토리) — 격납고 출격 → 리바이와의 작별 → 고열의 돌격(선택) → 재회 → 자유의 날개
-    CH.splice(5, 0, cp(7, { name: "CHAPTER 6 · 한지의 최후", desc: "비행정이 날아오를 때까지 벽의 거인들의 발을 묶어라", sky: RED, hangeLast: true, intro: "등장: 벽의 거인(초대형) 무리 — 고열의 증기 속에서 한지가 시간을 번다. 전투 중 연출을 고를 수 있다", story: "격납고의 비행정은 아직 뜨지 못했다. 땅울림의 선두가 수평선을 넘어온다.<br>누군가는 남아서 그 발을 묶어야 한다.<br><i>한지: \"내 차례가 왔을 뿐이야!\"</i>" }));
+    CH.splice(5, 0, cp(7, { name: "CHAPTER 6 · 한지의 최후", desc: "이벤트 컷신 — 한지의 마지막 출격을 지켜본다", sky: RED, hangeLast: true, intro: "이벤트 컷신 · 조작 없이 진행된다 — 화면을 누르거나 아무 키나 누르면 다음 장면으로 넘어간다", story: "격납고의 비행정은 아직 뜨지 못했다. 땅울림의 선두가 수평선을 넘어온다.<br>누군가는 남아서 그 발을 묶어야 한다.<br><i>한지: \"내 차례가 왔을 뿐이야!\"</i>" }));
     SCRIPT.splice(5, 0, { pre: [["나레이션", "한지의 최후 — 격납고 출격. 비행정의 엔진이 붉게 달아오른다."], ["한지", "아르민을 제15대 조사병단 단장으로 임명한다! 뒤는 너와 리바이에게 맡길게!"], ["나레이션", "한지의 최후 — 리바이와의 작별. 리바이가 한지의 가슴에 주먹을 얹는다."], ["리바이", "...심장을 바쳐라, 한지."]], post: [["나레이션", "불길 속에서, 한지는 마지막 한 마리의 발목까지 베어 냈다. 망토에 불이 옮겨 붙어도 멈추지 않았다."], ["나레이션", "한지의 최후 — 재회. 뜨거운 증기가 걷히자, 황금빛 노을 아래 에르빈 단장이 서 있었다."], ["에르빈", "수고했다, 한지."], ["한지", "에르빈... 비행정, 무사히 날아올랐어. (한지가 환하게 웃는다)"], ["나레이션", "한지의 최후 — 자유의 날개. 뒤는 남은 이들에게 맡겨졌다."]] });
     BGM.byCh.splice(5, 0, "final");
     CH.forEach((c, i) => c.name = c.name.replace(/^CHAPTER \d+/, "CHAPTER " + (i + 1)));
@@ -36341,6 +37051,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     startChapter(ci);
     beginPlay();
     CUT_CLEAR = false;
+    if (CH[ci].hangeLast) return; // 6장은 컷신 전용 — pre/post 대사는 컷신 자막으로 나온다
     if (ci === FALL) cutStart(() => dlgPlay(scriptFor(ci).pre, CH[ci].escape ? void 0 : () => sortieStart()));
     else dlgPlay(scriptFor(ci).pre, CH[ci].type === 1 && !CH[ci].train ? () => sortieStart() : void 0);
   }
@@ -38329,6 +39040,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     renderer.render(scene, camera);
   }
   function tick(rdt, now) {
+    if (HL6.want >= 0) hl6Poll();
     if (CUT.on) cutUpdate(rdt);
     else if (SORTIE.on) sortieUpdate(rdt);
     else if (ENDSC.on) endscUpdate(rdt);

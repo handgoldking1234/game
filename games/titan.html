@@ -27593,13 +27593,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     const b = new Mesh(new CylinderGeometry(1.4, 1.4, 220, 12, 1, true), new MeshBasicMaterial({ color: 6750088, transparent: true, opacity: 0.16, depthWrite: false, side: DoubleSide }));
     b.position.set(x, 110 + h, z);
     world.add(b);
-    const crateMat = new MeshStandardMaterial({ color: 10122312, map: roofTex });
+    const crateMat = new MeshStandardMaterial({ color: 10122312, map: roofTex }), ms = [m, b];
     for (let i = 0; i < 4; i++) {
       const c = new Mesh(new BoxGeometry(1.5, 1.5, 1.5), crateMat);
       c.position.set(x + rand(-3, 3), h + 0.75, z + rand(-3, 3));
       world.add(c);
+      ms.push(c);
     }
-    supplies.push({ x, z });
+    supplies.push({ x, z, ms: [...ms] });
   }
   // ---- 추가 건물: 성당(종탑), 계단식 시계탑, ㄱ자 저택, 풍차, 분수 광장, 나무 상자 더미 ----
   var spinners = [];
@@ -27724,6 +27725,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       if (MODELS.trost && !CUT_CLEAR && gz > 55 && (gx / 160) ** 2 + ((gz - 55) / 108) ** 2 > 1) continue;
       if (cext && gx > cext[0] - 12 && gx < cext[1] + 12 && gz > cext[2] - 12 && gz < cext[3] + 12) continue;
       if (CUT_CLEAR && Math.abs(gx) < 48 && gz < -90) continue;
+      if (CUT_CLEAR && Math.abs(gx) < 13 && gz > -45) continue; // 갑옷 거인이 내문까지 달리는 큰길
       if (Math.random() < 0.12) continue;
       if (Math.random() < 0.08) {
         addTower(gx + rand(-3, 3), gz + rand(-3, 3), rand(6, 8), rand(36, 50));
@@ -33600,19 +33602,70 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     CUT.wt = wt;
     CUT.face = makeBreach(WT_X, 33, 21, 25, false);
     CUT.face.visible = false;
+    // 내문(남쪽 성벽의 안쪽 성문)과 그 뚫린 자국 — 갑옷 거인이 들이받는다
+    CUT.door2 = new Mesh(new BoxGeometry(16, 21, 1.2), wood);
+    CUT.door2.position.set(0, 10.5, 170.5);
+    world.add(CUT.door2);
+    CUT.hole2 = makeBreach(0, 11, 24, 27, true);
+    CUT.hole2.rotation.y = Math.PI;
+    CUT.hole2.visible = false;
   }
   function cutStart(done) {
     cutSetup();
     const arm = makeTitan(15, "ally", "steel");
-    arm.g.position.set(0, 0, -200);
+    arm.g.position.set(0, 0, -29);
     arm.g.rotation.y = arm.yaw = 0;
+    arm.g.visible = false;
     world.add(arm.g);
-    Object.assign(CUT, { on: true, T: 0, done, arm, deb: [], broke: false, faced: false, cap: 0, walkers: [] });
+    // 초대형 거인의 오른발: 외벽 성문을 걷어차는 붉은 거대한 발(발바닥이 +z, 정강이는 벽 너머로 뻗는다)
+    const fm = new MeshStandardMaterial({ color: 11879482, roughness: 0.7 }), fd = new MeshStandardMaterial({ color: 7541024, roughness: 0.85 });
+    const foot = new Group(), fadd = (geo, mat, x, y, z) => {
+      const m = new Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      foot.add(m);
+      return m;
+    };
+    fadd(new BoxGeometry(11, 18, 7), fm, 0, 0, 0);
+    for (let i = 0; i < 5; i++) fadd(new BoxGeometry(1.9, 3.2, 3.4), fm, -4.4 + i * 2.2, 10.2 - Math.abs(i - 1.5) * 0.35, 1.6);
+    fadd(new CylinderGeometry(5, 5.6, 62, 14), fm, 0, -3, -34).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 6; i++) fadd(new BoxGeometry(0.7, 15, 0.5), fd, -4.5 + i * 1.8, 0, 3.55);
+    for (let i = 0; i < 5; i++) fadd(new CylinderGeometry(5.25, 5.45, 1.1, 14), fd, 0, -3, -12 - i * 10).rotation.x = Math.PI / 2;
+    foot.position.set(0, 12, -215);
+    foot.visible = false;
+    world.add(foot);
+    // 내문을 지키는 고정포 4문
+    const cans = [], iron = new MeshStandardMaterial({ color: 2434341, metalness: 0.6, roughness: 0.5 }), wd = new MeshStandardMaterial({ color: 6044204, roughness: 1 });
+    for (const [x, z] of [[-8, 158], [8, 158], [-11, 147], [11, 147]]) {
+      const g = new Group(), base = new Mesh(new BoxGeometry(2.4, 1.3, 3.2), wd), bar = new Mesh(new CylinderGeometry(0.42, 0.55, 3.8, 10), iron);
+      base.position.y = 0.65;
+      bar.rotation.x = -Math.PI / 2 + 0.22;
+      bar.position.set(0, 1.9, -1.1);
+      g.add(base, bar);
+      g.position.set(x, 0, z);
+      world.add(g);
+      cans.push(g);
+    }
+    const sh = ["LeftShoulder", "RightShoulder"].map((n) => arm.model && arm.model.getObjectByName("mixamorig" + n)).filter(Boolean);
+    Object.assign(CUT, { on: true, T: 0, done, arm, deb: [], broke: false, faced: false, cap: 0, walkers: [], foot, cans, sh, balls: [], kicked: false, broke2: false, shT: 0, shK: 0, stT: 0, st2T: 0, stepT: 0, stepS: 1, canT: 0, fov: 52, rg: null });
+    for (const s2 of supplies) for (const m of s2.ms || []) m.visible = false; // 큰길 한가운데 보급소는 컷신 동안 숨긴다
     paused = true;
     hud.style.display = "none";
     hero.visible = false;
     for (const k in keys) keys[k] = false;
     msg("", 0.01);
+  }
+  // 컷신 전용 백색 섬광(시네마 모드에서는 HUD의 #flash가 숨겨진다)
+  function cutFlash(o) {
+    let e = $("cutFlash");
+    if (!e) {
+      if (o <= 0) return;
+      e = document.createElement("div");
+      e.id = "cutFlash";
+      e.style.cssText = "position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6";
+      document.body.appendChild(e);
+    }
+    e.style.opacity = o;
   }
   function cutCaption(n, text) {
     if (CUT.cap >= n) return;
@@ -33627,12 +33680,23 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     if (CUT.arm) world.remove(CUT.arm.g);
     for (const d of CUT.deb) world.remove(d.m);
     CUT.deb = [];
+    for (const b of CUT.balls || []) world.remove(b.m);
+    CUT.balls = [];
+    if (CUT.foot) world.remove(CUT.foot);
+    for (const c of CUT.cans || []) world.remove(c);
+    CUT.cans = [];
     CUT.door.visible = false;
     CUT.hole.visible = true;
     CUT.face.visible = true;
+    CUT.door2.visible = false;
+    CUT.hole2.visible = true;
     for (const k of ["wt", "col"]) {
       if (CUT[k] && CUT[k].g.parent) CUT[k].g.parent.remove(CUT[k].g);
     }
+    flashT = 0;
+    cutFlash(0);
+    shake = 0;
+    for (const s2 of supplies) for (const m of s2.ms || []) m.visible = true;
     hud.classList.remove("cine");
     hud.style.display = "block";
     hero.visible = true;
@@ -33645,52 +33709,98 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   }
   function cutDebris(x, y, rad, n, power, door) {
     for (let i = 0; i < n; i++) {
-      const s2 = rand(0.8, 3.4), m = new Mesh(new BoxGeometry(s2, s2 * rand(0.5, 1.2), s2 * rand(0.6, 1.2)), door && i % 4 === 0 ? CUT.door.material : stoneMat);
+      const s2 = rand(0.8, 3.4), hh = s2 * rand(0.5, 1.2), m = new Mesh(new BoxGeometry(s2, hh, s2 * rand(0.6, 1.2)), door && i % 4 === 0 ? CUT.door.material : stoneMat);
       m.position.set(x + rand(-1, 1) * rad, Math.max(1, y + rand(-1, 1) * rad), -169);
       m.castShadow = true;
       world.add(m);
-      CUT.deb.push({ m, v: new Vector3(rand(-12, 12), rand(2, 20), rand(6, power)), r: new Vector3(rand(-4, 4), rand(-4, 4), rand(-4, 4)) });
+      CUT.deb.push({ m, v: new Vector3(rand(-12, 12), rand(2, 20), rand(6, power)), r: new Vector3(rand(-4, 4), rand(-4, 4), rand(-4, 4)), h: hh / 2 });
     }
     for (let i = 0; i < 40; i++) puff(tmpV.set(x + rand(-1.1, 1.1) * rad, Math.max(1, y + rand(-1.1, 1.1) * rad), rand(-170, -160)), rand(7, 12), 3, 6, 12103572, 0.75, 2.5);
   }
+  // 돌덩이 파편(십이면체): z 방향 속도 v0~v1로 총알처럼 날아간다
+  function cutRocks(x, y, z, rad, n, v0, v1, mat) {
+    if (!CUT.rg) CUT.rg = [new DodecahedronGeometry(0.7), new DodecahedronGeometry(1.2), new DodecahedronGeometry(1.9)];
+    for (let i = 0; i < n; i++) {
+      const gi = i % 3, sc = rand(0.75, 1.3), m = new Mesh(CUT.rg[gi], mat || stoneMat);
+      m.scale.set(sc, sc * rand(0.7, 1.1), sc * rand(0.8, 1.2));
+      m.position.set(x + rand(-1, 1) * rad, Math.max(1, y + rand(-1, 1) * rad), z);
+      m.rotation.set(rand(0, 6), rand(0, 6), rand(0, 6));
+      m.castShadow = true;
+      world.add(m);
+      CUT.deb.push({ m, v: new Vector3(rand(-15, 15), rand(2, 24), rand(v0, v1)), r: new Vector3(rand(-7, 7), rand(-7, 7), rand(-7, 7)), h: [0.7, 1.2, 1.9][gi] * sc * 0.8 });
+    }
+  }
+  // 한쪽(z)으로 밀려가는 연기·증기 입자
+  function cutPuff(x, y, z, size, life, spread, color, a, up, vz) {
+    puff(tmpV.set(x, y, z), size, life, spread, color, a, up);
+    parts[(partIdx - 1) % parts.length].v.z += vz;
+  }
+  function cutBall(x, y, z, size, color) {
+    const m = new Mesh(new SphereGeometry(1, 20, 14), new MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false, fog: false }));
+    m.position.set(x, y, z);
+    m.scale.setScalar(size * 0.2);
+    world.add(m);
+    CUT.balls.push({ m, t: 0, size });
+  }
   function cutUpdate(rdt) {
-    const dt = Math.min(rdt, 0.05), T = CUT.T += dt, col = CUT.col, arm = CUT.arm;
+    const dt = Math.min(rdt, 0.05), T = CUT.T += dt, col = CUT.col, arm = CUT.arm, T2 = 3.6, T3 = 8.2, T4 = 11.8, T5 = 15.6, TE = 25;
     time += dt;
+    CUT.fov = 52;
     col.mixer.update(dt * 0.25);
     if (Math.random() < dt * 9) puff(tmpV.set(col.g.position.x + rand(-22, 22), rand(52, 96), col.g.position.z + rand(4, 14)), rand(10, 18), 3.5, 3, 16777215, 0.4, 3);
-    if (T < 3.6) {
+    if (T < T2) {
       // 1) 성벽 위로 솟은 초대형 거인
       cutCaption(1, "845년 — 시간시나 구. 성벽 너머로 초대형 거인이 모습을 드러냈다");
-      const k = T / 3.6;
+      const k = T / T2;
       camera.position.set(-34 + k * 8, 16 + k * 5, -92 - k * 14);
       cutLook.set(18, 62 + k * 8, -190);
-    } else if (T < 7.4) {
-      // 2) 갑옷 거인이 성문을 부수고 들어온다
-      cutCaption(2, "갑옷 거인이 성문을 향해 돌진한다!");
-      const k = (T - 3.6) / 3.8;
-      camera.position.set(24 - k * 8, 7 + k * 4, -126 + k * 6);
-      cutLook.set(0, 11, -168 + k * 20);
-      setAct(arm, "run", 1);
-      arm.mixer.update(dt * 1.1);
-      arm.g.position.z = -200 + Math.max(0, T - 3.9) * 17;
-      arm.body.rotation.x = 0.28;
-      if (!CUT.broke && arm.g.position.z > -176) {
-        CUT.broke = true;
+    } else if (T < T3) {
+      // 2) 초대형 거인이 오른발로 외벽 성문을 한 방에 걷어찬다
+      const t = T - T2, foot = CUT.foot, HIT = 1.9;
+      cutCaption(2, "초대형 거인이 거대한 발을 들어 올린다…");
+      foot.visible = t < 4.3;
+      // 발: 뒤로 당겼다가(0~1.1초) 앞으로 내지르고(~1.9초) 성문을 뚫고 나왔다가 빠진다
+      let fz = -215;
+      if (t < 1.1) fz = -200 - 15 * Math.sin(t / 1.1 * Math.PI / 2);
+      else if (t < HIT) fz = -215 + 40.5 * ((t - 1.1) / (HIT - 1.1)) ** 2;
+      else if (t < 2.3) fz = -174.5 + 13 * ((t - HIT) / 0.4);
+      else if (t < 3) fz = -161.5;
+      else fz = -161.5 - 55 * Math.min(1, (t - 3) / 1.3);
+      foot.position.set(0, 12 + (t < HIT ? 0 : Math.min(1.5, (t - HIT) * 3)), fz);
+      if (t < HIT && t > 0.2) shake = Math.max(shake, 0.25);
+      if (!CUT.kicked && t >= HIT) {
+        CUT.kicked = true;
         CUT.door.visible = false;
         CUT.hole.visible = true;
-        flashT = 0.35;
-        shake = 1.6;
+        flashT = 0.9; // 화면 전체 백색 섬광
+        CUT.shT = 1.5; // 1.5초 동안 거센 카메라 진동
+        CUT.shK = 2.4;
+        CUT.stT = 3.4; // 성문 틈으로 쏟아지는 증기·먼지
+        sfx("boom");
         sfx("punch");
         sfx("kill");
-        cutCaption(3, "성문이 부서졌다!");
-        cutDebris(0, 12, 11, 60, 42, true);
+        cutCaption(3, "쾅! — 외벽 성문이 한 방에 부서졌다!");
+        cutRocks(0, 12, -169, 11, 70, 45, 125);
+        cutDebris(0, 12, 11, 22, 60, true);
+        cutBall(0, 12, -168, 26, 16777215);
+        for (let i = 0; i < 26; i++) cutPuff(rand(-11, 11), rand(1, 24), -168, rand(9, 15), rand(2, 3.4), 7, i % 3 ? 16777215 : 13353918, 0.8, 3, rand(18, 50));
       }
-    } else if (T < 11) {
+      if (t < HIT) {
+        const k = t / HIT; // 성벽 위의 머리와 성문을 한 화면에 담았다가, 차는 순간 성문으로 내려온다
+        camera.position.set(-18 + k * 3, 3.5, -92 - k * 18);
+        cutLook.set(4 - k * 3, 44 - 31 * k * k * k, -185 + k * 14);
+      } else { // 파편이 카메라 쪽으로 쏟아진다 — 낮은 자리에서 뒤로 물러난다
+        const k = Math.min(1, (t - HIT) / 2.7);
+        camera.position.set(-15 + k * 4, 3.5 - k * 0.6, -110 + k * 16);
+        cutLook.set(1, 13, -171);
+        CUT.fov = 52 + 8 * k;
+      }
+    } else if (T < T4) {
       // 3) 금이 간 벽 틈으로 벽 속 거인의 얼굴이 드러난다
       cutCaption(4, "벽에 금이 간다… 벽 속에, 거인이 있다");
-      const k = (T - 7.4) / 3.6;
-      if (arm.g.parent) world.remove(arm.g);
-      if (!CUT.faced && T > 8.1) {
+      const k = (T - T3) / (T4 - T3);
+      CUT.foot.visible = false;
+      if (!CUT.faced && T > T3 + 0.7) {
         CUT.faced = true;
         CUT.face.visible = true;
         CUT.wt.g.visible = true;
@@ -33698,11 +33808,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         sfx("punch");
         cutDebris(WT_X, 33, 9, 44, 26, false);
       }
-      if (CUT.faced) CUT.wt.g.position.z = Math.min(-173.6, -176.5 + (T - 8.1) * 1.6);
+      if (CUT.faced) CUT.wt.g.position.z = Math.min(-173.6, -176.5 + (T - T3 - 0.7) * 1.6);
       CUT.wt.mixer.update(dt * 0.15);
       camera.position.set(WT_X + 16 - k * 6, 22 + k * 5, -128 - k * 12);
       cutLook.set(WT_X, 33, -171);
-    } else if (T < 15) {
+    } else if (T < T5) {
       // 4) 뚫린 성문으로 무지성 거인들이 들어온다
       cutCaption(5, "뚫린 성문으로 거인들이 밀려 들어온다…");
       if (!CUT.walkers.length) {
@@ -33712,7 +33822,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
           CUT.walkers.push(t);
         }
       }
-      const k = (T - 11) / 4;
+      const k = (T - T4) / (T5 - T4);
       camera.position.set(-30 + k * 8, 26 - k * 8, -112 - k * 6);
       cutLook.set(0, 9, -160 + k * 14);
       for (const t of CUT.walkers) {
@@ -33723,30 +33833,144 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         t.body.rotation.z = Math.sin(t.wob) * 0.17 * t.wobA;
         shapeTitan(t);
       }
+    } else if (T < TE) {
+      // 5) 갑옷 거인이 200m 뒤에서 전속력으로 달려와 내문을 들이받는다
+      const t = T - T5, z = Math.min(214, -29 + Math.max(0, t - 0.5) * 36), run = t > 0.5 && z < 162;
+      cutCaption(6, "갑옷 거인이 내문을 향해 전속력으로 질주한다!");
+      arm.g.visible = z < 196;
+      setAct(arm, "run", 1);
+      arm.mixer.update(dt * (t > 0.5 ? 1.7 : 0.4));
+      arm.g.position.set(0, 0, z);
+      arm.body.rotation.x = 0.3;
+      arm.body.rotation.y = z > 148 ? Math.min(0.55, (z - 148) * 0.045) : 0; // 어깨부터 내민다
+      if (run) {
+        // 발을 디딜 때마다 흙먼지 폭발 + 카메라 진동
+        CUT.stepT -= dt;
+        if (CUT.stepT <= 0) {
+          CUT.stepT = 0.26;
+          CUT.stepS = -CUT.stepS;
+          shake = Math.max(shake, 0.9);
+          sfx("thud", 0.9);
+          for (let i = 0; i < 10; i++) cutPuff(CUT.stepS * 2.2 + rand(-1.5, 1.5), rand(0.3, 1.6), z - 1 + rand(-1.5, 1.5), rand(3.5, 6.5), rand(1, 1.8), 7, i % 2 ? 10126440 : 13024936, 0.75, 4, rand(4, 12));
+          cutRocks(CUT.stepS * 2.2, 1, z - 1, 1.5, 3, -6, 10);
+        }
+        // 입과 양 어깨 틈에서 뒤로 길게 끌리는 주황빛 고열 불꽃·증기
+        const src = [arm.head].concat(CUT.sh);
+        for (const b of src) {
+          b.getWorldPosition(tmpH);
+          for (let i = 0; i < 2; i++) cutPuff(tmpH.x + rand(-0.4, 0.4), tmpH.y + rand(-0.3, 0.5), tmpH.z + rand(-0.6, 0.6), rand(1, 2.2), rand(0.5, 1), 1.2, pick([16738836, 16750122, 16763226]), 0.95, 1.2, rand(3, 14));
+          if (Math.random() < 0.6) cutPuff(tmpH.x, tmpH.y + 0.4, tmpH.z - 1, rand(2, 3.4), rand(0.9, 1.5), 1.5, 16777215, 0.45, 2.5, rand(0, 8));
+        }
+        // 고정포 사격: 포탄이 갑옷에 맞고 불꽃을 튀기며 튕겨 나간다
+        CUT.canT -= dt;
+        if (z > 30 && CUT.canT <= 0) {
+          CUT.canT = 0.28;
+          cutCaption(7, "고정포 일제 사격! — 포탄이 갑옷에 튕겨 나간다");
+          const c = pick(CUT.cans), hx = rand(-2.2, 2.2), hy = rand(6.5, 13);
+          for (let i = 0; i < 5; i++) puff(tmpV.set(c.position.x, 2.6, c.position.z - 3), rand(1.5, 3), 0.6, 3, i % 2 ? 16767604 : 14540253, 0.8, 1.5);
+          for (let i = 0; i < 9; i++) puff(tmpV.set(hx, hy, z + 2.4), rand(0.5, 1.1), rand(0.25, 0.5), 14, i % 2 ? 16772744 : 16755490, 1, 2);
+          const sm = new Mesh(new SphereGeometry(0.4, 8, 6), new MeshBasicMaterial({ color: 16764006, fog: false }));
+          sm.position.set(hx, hy, z + 2.6);
+          world.add(sm);
+          CUT.deb.push({ m: sm, v: new Vector3(rand(-45, 45), rand(18, 42), rand(-10, 34)), r: new Vector3(0, 0, 0), h: 0.4 });
+          sfx("clank", 0.8);
+        }
+      }
+      if (!CUT.broke2 && z >= 162) {
+        // 감속 없이 어깨와 몸통으로 정면 돌파: 내문이 대폭발과 함께 무너진다
+        CUT.broke2 = true;
+        CUT.door2.visible = false;
+        CUT.hole2.visible = true;
+        flashT = 0.8;
+        CUT.shT = 1.3;
+        CUT.shK = 2.2;
+        CUT.st2T = 2.8;
+        sfx("boom");
+        sfx("boomkill");
+        sfx("punch");
+        cutCaption(8, "내문이 뚫렸다 — 월 마리아가 함락되었다");
+        cutBall(0, 12, 168, 34, 16757286);
+        cutBall(0, 9, 166, 20, 16777190);
+        cutRocks(0, 12, 169, 11, 55, 25, 95);
+        cutRocks(0, 12, 168, 11, 40, -55, -8);
+        for (let i = 0; i < 16; i++) {
+          const s2 = rand(1, 3), hh = s2 * rand(0.3, 0.6), m = new Mesh(new BoxGeometry(s2, hh, s2 * 1.6), CUT.door.material);
+          m.position.set(rand(-8, 8), rand(2, 20), 168);
+          world.add(m);
+          CUT.deb.push({ m, v: new Vector3(rand(-22, 22), rand(8, 30), rand(-40, 30)), r: new Vector3(rand(-6, 6), rand(-6, 6), rand(-6, 6)), h: hh / 2 });
+        }
+        // 주변 고정포와 포탄이 불꽃을 튀기며 튕겨 나간다
+        for (const c of CUT.cans) {
+          const sx = Math.sign(c.position.x) || 1;
+          CUT.deb.push({ m: c, v: new Vector3(sx * rand(16, 34), rand(18, 34), rand(-28, 4)), r: new Vector3(rand(-5, 5), rand(-5, 5), rand(-5, 5)), h: 0.8 });
+          for (let i = 0; i < 12; i++) puff(tmpV.set(c.position.x, 2.5, c.position.z), rand(0.6, 1.4), rand(0.4, 0.8), 16, i % 2 ? 16772744 : 16750122, 1, 6);
+          for (let i = 0; i < 3; i++) {
+            const sm = new Mesh(new SphereGeometry(0.4, 8, 6), new MeshBasicMaterial({ color: 16764006, fog: false }));
+            sm.position.set(c.position.x + rand(-1, 1), 1.5, c.position.z + rand(-1, 1));
+            world.add(sm);
+            CUT.deb.push({ m: sm, v: new Vector3(sx * rand(10, 40), rand(20, 45), rand(-40, 10)), r: new Vector3(0, 0, 0), h: 0.4 });
+          }
+        }
+        for (let i = 0; i < 24; i++) puff(tmpV.set(rand(-12, 12), rand(1, 22), rand(160, 170)), rand(8, 14), rand(1, 1.8), 12, i % 3 ? 16756800 : 16773824, 0.9, 5);
+      }
+      if (z < 112) { // 추격 촬영: 거인 바로 앞 낮은 자리에서 같은 속도로 뒤로 물러난다
+        camera.position.set(5.5 - t * 0.35, 2.6, z + 25 - t * 1.4);
+        cutLook.set(0, 9.5, z);
+        CUT.fov = 60;
+      } else { // 내문 옆 낮은 자리에서 충돌을 지켜본다
+        const k = Math.min(1, (z - 112) / 50);
+        camera.position.set(-9.5, 3.4, 122 - (CUT.broke2 ? Math.min(10, (t - 5.8) * 4) : 0));
+        cutLook.set(0, 10, z + (170 - z) * k * k);
+        CUT.fov = 56;
+      }
     } else {
       cutEnd();
       return;
+    }
+    // 성문 틈으로 쏟아져 들어오는 거대한 흰 증기·먼지 구름
+    if (CUT.stT > 0) {
+      CUT.stT -= dt;
+      for (let i = 0; i < 3; i++) if (Math.random() < dt * 22) cutPuff(rand(-11, 11), rand(1, 25), rand(-170, -162), rand(10, 17), rand(2.4, 3.6), 6, Math.random() < 0.7 ? 16777215 : 13353918, 0.7, 3, rand(14, 42));
+    }
+    if (CUT.st2T > 0) {
+      CUT.st2T -= dt;
+      for (let i = 0; i < 3; i++) if (Math.random() < dt * 20) cutPuff(rand(-12, 12), rand(1, 24), rand(160, 170), rand(9, 15), rand(2, 3), 7, Math.random() < 0.5 ? 13353918 : 10126440, 0.7, 3, -rand(6, 26));
+    }
+    for (let i = CUT.balls.length - 1; i >= 0; i--) {
+      const b = CUT.balls[i], k = Math.min(1, (b.t += dt) / 0.7);
+      b.m.scale.setScalar(b.size * (0.2 + 0.8 * (1 - (1 - k) * (1 - k))));
+      b.m.material.opacity = 0.9 * (1 - k) * (1 - k);
+      if (k >= 1) {
+        world.remove(b.m);
+        CUT.balls.splice(i, 1);
+      }
     }
     for (const d of CUT.deb) {
       d.v.y -= 30 * dt;
       d.m.position.addScaledVector(d.v, dt);
       d.m.rotation.x += d.r.x * dt;
       d.m.rotation.y += d.r.y * dt;
-      if (d.m.position.y < d.m.geometry.parameters.height / 2) {
-        d.m.position.y = d.m.geometry.parameters.height / 2;
+      if (d.m.position.y < d.h) {
+        d.m.position.y = d.h;
         d.v.set(d.v.x * 0.5, 0, d.v.z * 0.5);
         d.r.set(0, 0, 0);
       }
     }
     updateParts(dt);
+    if (CUT.shT > 0) {
+      CUT.shT -= dt;
+      shake = Math.max(shake, CUT.shK);
+    }
     shake = Math.max(0, shake - dt * 1.5);
     camera.position.x += rand(-1, 1) * shake * 0.5;
     camera.position.y += rand(-1, 1) * shake * 0.5;
-    camera.fov = 52;
+    flashT = Math.max(0, flashT - dt);
+    cutFlash(Math.min(1, flashT * 2.2));
+    camera.fov = CUT.fov;
     camera.updateProjectionMatrix();
     camera.lookAt(cutLook);
     sun.position.set(90, 170, -60);
-    sun.target.position.set(0, 0, -150);
+    sun.target.position.set(0, 0, T >= T5 ? 60 : -150);
     sun.target.updateMatrixWorld();
   }
   var END_SCENE = {"hange": [["levi"], ["싸움이 끝난 언덕. 안경에 비친 하늘이 넓다.", "누구보다 거인을 알고 싶어 했던 사람은, 이제 사람을 알고 싶어진다.", "\"…있잖아, 리바이. 우리 이걸로 정말 끝난 걸까?\"", "대답 대신, 바람이 수첩의 마지막 장을 넘긴다."]], "eren": [["scout", "hero"], ["싸움이 끝난 언덕. 바람만이 불고 있다.", "소년은 끝까지 자유를 향해 걸었고, 그 값을 혼자 짊어지려 했다.", "\"너희가 오래오래 살아 주길 바랐어. 그것뿐이야.\"", "등 뒤에서, 두 친구가 조용히 그의 이름을 부른다."]], "scout": [[], ["미카사는 언덕 위 나무 아래에서 목도리를 고쳐 맨다.", "지키고 싶었던 사람과 지켜 낸 세계. 둘은 끝내 같은 것이 되지 못했다.", "\"목도리를 감아 줘서… 고마워.\"", "그녀는 울지 않는다. 대신 오래도록 하늘을 올려다본다."]], "hero": [["annie", "reiner", "levi"], ["아르민은 칼을 내려놓았다.", "이제 그의 무기는 이야기다. 벽 밖에도, 벽 안에도 사람이 살고 있었다는 이야기.", "\"우리는 서로를 모르는 채로 싸웠어. 그러니까 이제부터 알아 가자.\"", "곁에는, 어제까지 적이었던 사람들이 서 있다."]], "levi": [[], ["리바이는 닳아 버린 칼날을 언덕에 꽂아 두고 돌아선다.", "약속은 지켰다. 먼저 간 녀석들의 얼굴이 하나씩 떠오른다.", "\"…봤냐. 이게 너희가 바친 심장이 닿은 곳이다.\"", "인류 최강의 병사는, 처음으로 아무것도 베지 않아도 되는 아침을 맞는다."]], "annie": [["hero"], ["애니는 꽉 쥐었던 주먹을 풀고 손바닥을 내려다본다.", "돌아가겠다고 약속한 사람이 있었다. 그 약속 하나로 여기까지 왔다.", "\"…다녀왔어, 아버지.\"", "곁에 선 누군가가, 서툴게 손을 내민다."]], "reiner": [["annie", "hero"], ["라이너는 갑옷을 벗은 맨몸으로 언덕에 선다.", "전사도 병사도 아닌, 그냥 한 사람으로.", "\"이제야 겨우… 누군가를 구했다고 말할 수 있겠군.\"", "어깨를 짓누르던 것이 조금, 아주 조금 가벼워졌다."]], "sasha": [["hero", "scout", "eren"], ["사샤는 나무 그늘에 앉아 빵을 반으로 가른다.", "\"다 같이 먹어야 맛있죠. 싸움이 끝나면 고기 먹자고 했잖아요.\"", "웃음소리가 언덕 위로 번진다.", "— 만약의 이야기. 그래도, 있었으면 좋았을 아침."]]};
