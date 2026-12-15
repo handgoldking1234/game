@@ -29157,7 +29157,24 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   // MODELS.jean·MODELS.connie가 있으면 그 모델을 쓰고, 없으면 체격이 비슷한 모델에 각자의 머리색을 입혀 대신 세운다
   var NPC_LOOK = {
     jean: { base: ["reiner", "eren"], hair: 9071174, s: 1.03 }, // 장: 키가 크고 밝은 갈색 머리
-    connie: { base: ["levi", "eren"], hair: [4.6, 4.2, 3.9], s: 0.94 } // 코니: 작은 키, 짧게 깎은 회갈색 머리(바탕 머리색이 어두워 밝게 곱한다)
+    connie: { base: ["levi", "eren"], hair: [4.6, 4.2, 3.9], s: 0.94 }, // 코니: 작은 키, 짧게 깎은 회갈색 머리(바탕 머리색이 어두워 밝게 곱한다)
+    petra: { base: ["annie", "scout"], s: 0.97 },
+    oruo: { base: ["levi", "eren"], s: 1.0 },
+    erwin: { base: ["reiner", "eren"], s: 1.1 },
+    bertolt: { base: ["reiner", "eren"], s: 1.16 },
+    ymir104: { base: ["scout", "annie"], s: 1.04 },
+    krista: { base: ["annie", "sasha"], s: 0.86 },
+    recruit: { base: ["eren", "levi"], s: 1.0 },
+    kenny: { base: ["levi", "reiner"], s: 1.12, hat: true },
+    mp: { base: ["reiner", "eren"], s: 1.0, hat: true },
+    rod: { base: ["reiner", "eren"], s: 0.98 },
+    zeke: { base: ["reiner", "eren"], s: 1.1 },
+    pieck: { base: ["annie", "scout"], s: 0.9 },
+    magath: { base: ["reiner", "eren"], s: 1.06 },
+    floch: { base: ["eren", "levi"], s: 1.02 },
+    kusaba: { base: ["reiner", "eren"], s: 1.0 },
+    kruger: { base: ["levi", "eren"], s: 1.06 },
+    grisha: { base: ["eren", "reiner"], s: 1.04 }
   };
   var NPC_NAME = { jean: "장", connie: "코니", sasha: "사샤" };
   // 모델마다 머리카락·겉옷 재질 이름
@@ -29190,6 +29207,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         }
       });
       o.sil = true;
+      if (L.hat) { // 검은 중절모
+        const hb = new Mesh(new CylinderGeometry(0.21, 0.21, 0.025, 16), sil), hc = new Mesh(new CylinderGeometry(0.11, 0.12, 0.15, 14), sil);
+        hb.position.y = 0.78;
+        hc.position.y = 0.86;
+        o.add(hb, hc);
+      }
     }
     if (ap) {
       if (!o.sil) soldierTint(o, MAT_COAT[base], 2238764);
@@ -31966,7 +31989,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     for (const o of FIN.fx) scene.remove(o);
     if (FIN.A) scene.remove(FIN.A.g);
     if (FIN.fly) scene.remove(FIN.fly.o);
-    Object.assign(FIN, { ph: 0, t: 0, E: null, A: null, fx: [], fly: null, done: false });
+    Object.assign(FIN, { ph: 0, t: 0, E: null, A: null, fx: [], fly: null, done: false, qte: false });
   }
   var finHead = (v) => (FIN.E.head.getWorldPosition(v), v);
   function finFly(key, dur, done) {
@@ -32030,7 +32053,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     sfx("crit", 1);
     if (FIN.mark) FIN.mark.visible = false;
     stamp("앞니 파괴!");
-    bark(HEROKEY === "levi" ? "@" : "리바이", "…열렸다. 아커만, 가라!");
+    bark(HEROKEY === "levi" ? "@" : "리바이", "입안이다, 미카사!! 앞니는 날려버렸다! 가라!!");
     if (HEROKEY === "scout") {
       const p = objPillar(h.x, h.z, 16777130);
       FIN.fx.push(p);
@@ -32465,6 +32488,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       FIN.ph = 3;
       FIN.t = 0;
       finMark(16729156);
+      if (!FIN.qte) return void finLeviRun();
       if (HEROKEY === "levi") {
         P.spears = Math.max(P.spears, 3);
         bark("@", "입을 열게 한다. 앞니를 날려 버리지.");
@@ -32788,6 +32812,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
           spawnCity(ab ? "abnormal" : "normal", ab ? null : pick(w.pool));
         }
         for (const sp of w.special || []) spawnSpecial(sp);
+        if (STORY.on) chBeat3(s1.wave);
         storyBeat("w" + s1.wave);
         flareUp(w.special && w.special.length || w.ab > 0.35 ? 2105376 : 13382451);
         const spn = (w.special || []).map((x) => x === "armor" ? "갑옷 거인" : x === "runner" ? "\uC9C8\uC8FC \uAC70\uC778" : "\uD22C\uCC99 \uAC70\uC778").join(" \xB7 ");
@@ -36056,6 +36081,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     EPI.st = null;
     if (i >= EPI.list.length) {
       EPI.on = false;
+      flashT = 0;
+      cutFlash(0);
       removeEventListener("pointerdown", EPI.skip);
       removeEventListener("keydown", EPI.skip);
       $("msg").style.opacity = 0;
@@ -36870,6 +36897,61 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     document.addEventListener("keydown", key, true);
   }
   // ---- 스토리 컷신 틀: 장면 설명(배경·인물·거인·카메라·효과)만으로 3D 컷신을 만든다 ----
+  // 컷신 전용 백색 섬광(시네마 모드에서는 HUD의 #flash가 숨겨진다)
+  function cutFlash(o) {
+    let e = $("cutFlash");
+    if (!e) {
+      if (o <= 0) return;
+      e = document.createElement("div");
+      e.id = "cutFlash";
+      e.style.cssText = "position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6";
+      document.body.appendChild(e);
+    }
+    e.style.opacity = o;
+  }  // 뇌창 QTE: 3.5초 안에 과녁을 클릭하거나 F
+  function libQTE(done, label) {
+    paused = true;
+    try {
+      if (document.pointerLockElement) document.exitPointerLock();
+    } catch (e) {
+    }
+    const q = document.createElement("div");
+    q.innerHTML = (label || "🎯 뇌창 타격!") + "<br><small>클릭 또는 F</small>";
+    q.style.cssText = "position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);width:170px;height:170px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font:900 20px/1.3 sans-serif;color:#fff;cursor:pointer;z-index:45;background:radial-gradient(circle,rgba(229,62,62,.9),rgba(155,44,44,.45) 70%,transparent);border:4px solid #feb2b2;box-shadow:0 0 35px #f56565;animation:a3pulse .6s infinite alternate";
+    if (!document.getElementById("a3qcss")) {
+      const c = document.createElement("style");
+      c.id = "a3qcss";
+      c.textContent = "@keyframes a3pulse{from{transform:translate(-50%,-50%) scale(.94)}to{transform:translate(-50%,-50%) scale(1.1)}}";
+      document.head.appendChild(c);
+    }
+    let over = false;
+    const fin = (ok) => {
+      if (over) return;
+      over = true;
+      q.remove();
+      removeEventListener("keydown", kf, true);
+      paused = false;
+      if (ok) {
+        sfx("crit");
+        shake = Math.max(shake, 1);
+        hitStop = Math.max(hitStop, 0.2);
+      }
+      done(ok);
+    }, kf = (e) => {
+      if (e.code === "KeyF") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        fin(true);
+      }
+    };
+    q.onclick = (e) => {
+      e.stopPropagation();
+      fin(true);
+    };
+    addEventListener("keydown", kf, true);
+    document.body.appendChild(q);
+    setTimeout(() => fin(false), 3500);
+  }
   var SCN_SKY = {
     day: [[0, "#3a74c4"], [0.45, "#8fc0ee"], [0.52, "#e6f3ff"], [0.6, "#cfe3f2"], [1, "#9cb7cc"]],
     storm: [[0, "#14161c"], [0.42, "#3b3a3e"], [0.5, "#8d7b4c"], [0.58, "#4a4640"], [1, "#2a2826"]],
@@ -36880,7 +36962,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     meadow: [[0, "#2f6fc4"], [0.42, "#86c1f0"], [0.5, "#f3fbff"], [0.56, "#cde9c4"], [1, "#7fb07a"]],
     red: [[0, "#1a0503"], [0.4, "#5a140a"], [0.5, "#d65a2a"], [0.58, "#6a2410"], [1, "#1a0805"]],
     paths: [[0, "#03071a"], [0.38, "#0f2560"], [0.49, "#3d6cb8"], [0.54, "#c7d6ef"], [1, "#8d9fbd"]],
-    clear: [[0, "#2f6fd8"], [0.42, "#7fbcf2"], [0.5, "#eaf6ff"], [0.58, "#bfe0f7"], [1, "#8fc3e6"]]
+    clear: [[0, "#2f6fd8"], [0.42, "#7fbcf2"], [0.5, "#eaf6ff"], [0.58, "#bfe0f7"], [1, "#8fc3e6"]],
+    forest: [[0, "#24402a"], [0.42, "#5f8556"], [0.5, "#c6d9a8"], [0.57, "#4d6a40"], [1, "#22301c"]]
   };
   function scnBox(w, h, d, c, x, y, z, ry) {
     const m = epiAdd(new Mesh(new BoxGeometry(w, h, d), epiMat(c)), x, y, z);
@@ -36889,6 +36972,103 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   }
   function scnProp(p, S) {
     const [k, a = {}] = p;
+    if (k === "trees") {
+      for (const [x, z] of SCN_FOREST_T) {
+        const r = 2.6 + Math.abs(Math.sin(x * 7.1 + z)) * 1.6, h = 80;
+        epiAdd(new Mesh(new CylinderGeometry(r * 0.8, r * 1.25, h, 10), epiMat(5654330)), x, h / 2 - 0.9, z);
+        epiAdd(new Mesh(new CylinderGeometry(0.5, 0.9, r * 4, 6), epiMat(5654330)), x + r * 1.6, 22 + (x % 7), z).rotation.z = 1.1;
+        const lf = epiAdd(new Mesh(new SphereGeometry(r * 4.5, 9, 7), epiMat(3828785)), x, h, z);
+        lf.scale.y = 0.55;
+      }
+      return;
+    }
+    if (k === "wires") {
+      // 나무에서 거인 몸통으로 뻗는 구속 와이어
+      S.wires = { t: a.t || 0, list: [] };
+      const lm = new LineBasicMaterial({ color: 2302755 });
+      for (let i = 0; i < (a.n || 120); i++) {
+        const tr = SCN_FOREST_T[i % 10], ty = rand(3, 34);
+        const geo = new BufferGeometry().setFromPoints([new Vector3(tr[0], EPI_Y + ty, tr[1]), new Vector3(a.x + rand(-2.2, 2.2), EPI_Y + rand(2, 13), a.z + rand(-1.4, 1.4))]);
+        const l = new Line(geo, lm);
+        l.frustumCulled = false;
+        l.visible = !(a.t > 0);
+        scene.add(l);
+        EPI.objs.push(l);
+        S.wires.list.push(l);
+      }
+      return;
+    }
+    if (k === "castle") {
+      const x = a.x || 0, z = a.z || 0, c = 7105644;
+      epiAdd(new Mesh(new CylinderGeometry(4.6, 5.2, 20, 14), epiMat(c)), x, 9.1, z);
+      for (let i = 0; i < 10; i++) {
+        const an = i / 10 * Math.PI * 2;
+        scnBox(1.1, 1.2, 1.1, c, x + Math.cos(an) * 4.4, 19.7, z + Math.sin(an) * 4.4);
+      }
+      scnBox(26, 8, 1.6, c, x, 3.1, z - 7);
+      scnBox(1.6, 8, 14, c, x - 13, 3.1, z);
+      scnBox(1.6, 8, 14, c, x + 13, 3.1, z);
+      return;
+    }
+    if (k === "airship") { // 3부의 비행정(hl6Ship)을 쓴다
+      if (typeof hl6Ship === "function") S.ship = hl6Ship(a.x || 0, a.y || 30, a.z || 0);
+      return;
+    }
+    if (k === "chapel") {
+      // 레이스 가문 지하 예배당: 어두운 바닥과 빛나는 푸른 수정 기둥
+      const cm = new MeshStandardMaterial({ color: 8306943, emissive: 2981034, emissiveIntensity: 0.9, roughness: 0.15, transparent: true, opacity: 0.85 });
+      for (let i = 0; i < 26; i++) {
+        const an = i / 26 * Math.PI * 2, r = rand(9, 16), h = rand(6, 22);
+        const m = epiAdd(new Mesh(new CylinderGeometry(0.01, rand(0.5, 1.4), h, 6), cm), Math.cos(an) * r, h / 2 - 0.9, Math.sin(an) * r - 4);
+        m.rotation.set(rand(-0.25, 0.25), rand(0, 3), rand(-0.25, 0.25));
+      }
+      scnBox(6, 1.2, 3, 3818031, 0, -0.3, -4.2);
+      for (const sx of [-1, 1]) scnBox(0.5, 6, 0.5, 5263440, sx * 2.6, 2.1, -4.6);
+      const lm = new LineBasicMaterial({ color: 10066329 });
+      for (const [ax, ay] of [[-2.6, 4.4], [2.6, 4.4], [-2.6, 1.2], [2.6, 1.2]]) {
+        const l = new Line(new BufferGeometry().setFromPoints([new Vector3(ax, EPI_Y + ay, -4.6), new Vector3(ax * 0.12, EPI_Y + 0.9 + (ay > 2 ? 0.3 : -0.2), -4.4)]), lm);
+        l.frustumCulled = false;
+        scene.add(l);
+        EPI.objs.push(l);
+      }
+      return;
+    }
+    if (k === "wagon") {
+      const x = a.x || 0, z = a.z || 0, wd = 6044204;
+      S.wagon = [scnBox(2.2, 0.5, 4, wd, x, 0.2, z), scnBox(2.2, 0.8, 0.2, wd, x, 0.8, z + 2), scnBox(2.2, 0.8, 0.2, wd, x, 0.8, z - 2)];
+      for (const [sx, sz] of [[-1.2, 1.3], [1.2, 1.3], [-1.2, -1.3], [1.2, -1.3]]) {
+        const wh = epiAdd(new Mesh(new CylinderGeometry(0.55, 0.55, 0.15, 14), epiMat(4204073)), x + sx, -0.35, z + sz);
+        wh.rotation.z = Math.PI / 2;
+        S.wagon.push(wh);
+      }
+      return;
+    }
+    if (k === "river") {
+      const w = epiAdd(new Mesh(new PlaneGeometry(a.w || 14, 240), new MeshStandardMaterial({ color: 3363452, roughness: 0.25, metalness: 0.2 })), a.x || 0, -0.85, 0);
+      w.rotation.x = -Math.PI / 2;
+      S.river = a;
+      return;
+    }
+    if (k === "campfire") {
+      const x = a.x || 0, z = a.z || 0;
+      for (let i = 0; i < 4; i++) epiAdd(new Mesh(new CylinderGeometry(0.08, 0.08, 1, 6), epiMat(4204073)), x, -0.75, z).rotation.set(Math.PI / 2, i * 0.8, 0);
+      S.fire = [x, z];
+      epiAdd(new Mesh(new CylinderGeometry(0.35, 0.3, 0.3, 12), epiMat(2829099)), x + 0.7, -0.6, z + 0.2);
+      return;
+    }
+    if (k === "moon") {
+      epiAdd(new Mesh(new SphereGeometry(4, 20, 14), new MeshBasicMaterial({ color: 14036538, fog: false })), a.x || 0, a.y || 30, a.z || -50);
+      return;
+    }
+    if (k === "walltop") {
+      // 50m 성벽 위: 발밑은 벽 윗면, 아래로 멀리 땅이 보인다
+      scnBox(12, 50, 240, 9406577, 0, -25.9, 0);
+      for (const sx of [-1, 1]) scnBox(0.5, 1, 240, 8421504, sx * 5.8, -0.4, 0);
+      const g = epiAdd(new Mesh(new PlaneGeometry(400, 400), epiMat(7898727, true)), 0, -50.9, 0);
+      g.rotation.x = -Math.PI / 2;
+      for (let i = 0; i < 18; i++) scnBox(rand(5, 9), rand(5, 10), rand(5, 9), [14204824, 13018237][i % 2], (i % 2 ? 1 : -1) * rand(18, 70), -50.9 + 3, rand(-80, 40));
+      return;
+    }
     if (k === "wall") {
       const z = a.z || -30, h = a.h || 24, c = a.c || 9406577, gw = a.gate ? a.gate : 0;
       if (gw) {
@@ -36977,9 +37157,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     }
   }
   function scnSetup(sp) {
-    const S = { sp, cast: [], tit: [], extra: [] };
+    const S = { sp, cast: [], tit: [], extra: [], bolts: [], flying: [], barrels: [] };
     epiSky(SCN_SKY[sp.sky || "day"], null);
-    epiAdd(new Mesh(new PlaneGeometry(240, 240), epiMat(sp.ground || 9077889, true)), 0, -0.9, 0).rotation.x = -Math.PI / 2;
+    if (!sp.noGround) epiAdd(new Mesh(new PlaneGeometry(240, 240), epiMat(sp.ground || 9077889, true)), 0, -0.9, 0).rotation.x = -Math.PI / 2;
     for (const p of sp.props || []) scnProp(p, S);
     for (const c of sp.cast || []) {
       const key = c.k === "hero" || MODELS[c.k] || NPC_LOOK[c.k] ? c.k : "hero";
@@ -36987,6 +37167,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       const o = epiSoldier(key, c.x || 0, c.z || 0, c.ry || 0, null);
       if (c.s) o.scale.setScalar(c.s);
       if (c.y) o.position.y += c.y;
+      if (c.potato) { // 사샤의 찐 감자
+        const pm = new Mesh(new SphereGeometry(0.075, 12, 9), new MeshStandardMaterial({ color: 13541206, roughness: 0.9 }));
+        pm.scale.set(1.25, 0.9, 1);
+        pm.position.set(0.1, 0.5, -0.24);
+        o.add(pm);
+      }
       if (c.scarf) {
         const sc = new Mesh(new TorusGeometry(0.11, 0.045, 8, 20), new MeshStandardMaterial({ color: 11735579, roughness: 0.85 }));
         sc.rotation.x = Math.PI / 2;
@@ -36997,6 +37183,21 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         o.add(tail);
         o.scarfTail = tail;
       }
+      if (c.air) o.xp = POSE_AIR;
+      if (c.bandage) { // 얼굴·오른손 붕대
+        const bm = new MeshStandardMaterial({ color: 15527139, roughness: 1 });
+        const b1 = new Mesh(new CylinderGeometry(0.125, 0.125, 0.07, 14, 1, true), bm);
+        b1.position.set(0, 0.7, 0);
+        b1.rotation.z = 0.25;
+        const b2 = new Mesh(new BoxGeometry(0.13, 0.06, 0.03), bm);
+        b2.position.set(0.04, 0.64, -0.12);
+        o.add(b1, b2);
+      }
+      if (c.sit) {
+        o.xp = XP_SIT1;
+        o.position.y -= 0.55;
+      }
+      if (c.at || c.gone) o.visible = !c.at;
       if (c.ghost) o.traverse((m) => m.isMesh && (m.material = new MeshBasicMaterial({ color: c.ghost, transparent: true, opacity: 0.5, depthWrite: false, fog: false })));
       S.cast.push({ o, c, x0: o.position.x, z0: o.position.z, y0: o.position.y });
     }
@@ -37007,6 +37208,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       if (t0.act && t.acts[t0.act]) {
         t.acts.idle.stop();
         t.acts[t0.act].play();
+      }
+      if (t0.at) t.g.visible = false;
+      if (t0.pitch) t.body.rotation.x = t0.pitch;
+      if (t0.wings) { // 팔코의 비행형 턱 거인: 등에 큰 날개
+        const wm = new MeshStandardMaterial({ color: 14403008, roughness: 0.9, side: DoubleSide });
+        for (const sx of [-1, 1]) {
+          const w = new Mesh(new PlaneGeometry(t.H * 1.1, t.H * 0.45), wm);
+          w.position.set(sx * t.H * 0.55, t.H * 0.72, -t.H * 0.05);
+          w.rotation.set(-0.2, 0, sx * 0.3);
+          t.g.add(w);
+          t.wing = (t.wing || []).concat(w);
+        }
       }
       S.tit.push({ t, d: t0, x0: t.g.position.x, z0: t.g.position.z, y0: t.g.position.y });
     }
@@ -37035,7 +37248,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       }
       if (c.bob) C.o.position.y = C.y0 + Math.abs(Math.sin(T * 9)) * 0.12;
       if (c.fall && T > c.fall) C.o.rotation.x = Math.min(1.45, (T - c.fall) * 2);
-      if (c.rise) C.o.position.y = C.y0 + Math.min(1, T / 3) * c.rise;
+      if (c.rise && !c.riseAt) C.o.position.y = C.y0 + Math.min(1, T / 3) * c.rise;
+      if (c.at || c.gone) C.o.visible = T >= (c.at || 0) && !(c.gone && T >= c.gone);
+      if (c.riseAt && c.rise && T >= c.riseAt) C.o.position.y = C.y0 + Math.min(1, (T - c.riseAt) / (c.rt || 3)) * c.rise;
+      if (c.orbit) {
+        const o2 = c.orbit, an = o2[5] + T * o2[4], px = o2[0] + Math.cos(an) * o2[3], pz = o2[2] + Math.sin(an) * o2[3];
+        C.o.position.set(px, EPI_Y + o2[1] + Math.sin(T * 2.6) * 4, pz);
+        C.o.rotation.set(0, Math.atan2(Math.sin(an), -Math.cos(an)) + (o2[4] > 0 ? 0 : Math.PI), 0);
+        C.o.rotateZ(T * 9);
+      }
+      if (c.air && c.move && C.o.visible && Math.random() < dt * 20) puff(tmpV.copy(C.o.position).add(tmpS.set(0, -0.3, 1.2)), 0.6, 0.6, 0.4, 16777215, 0.55, 0.3);
       if (C.o.scarfTail) C.o.scarfTail.rotation.x = 0.4 + Math.sin(T * 6) * 0.25 * (sp.wind || 1);
     }
     for (const Q of S.tit) {
@@ -37048,6 +37270,37 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       }
       if (d.rise) Q.t.g.position.y = Q.y0 + Math.min(1, T / (d.rt || 4)) * d.rise;
       if (d.lunge && T > d.lunge) Q.t.g.position.z += dt * 22;
+      if (d.at) Q.t.g.visible = T >= d.at;
+      if (Q.t.wing) Q.t.wing.forEach((w, i) => w.rotation.z = (i ? 1 : -1) * (0.3 + Math.sin(T * 5) * 0.35));
+      if (d.halt && T >= d.halt && Q.t.cur !== "idle") setAct(Q.t, "idle", 1);
+      if (d.fall && T > d.fall) {
+        const f = Math.min(1, (T - d.fall) / 0.9);
+        Q.t.body.rotation.x = f * f * 1.45;
+        if (f >= 1 && !Q.fell) {
+          Q.fell = true;
+          shake = Math.max(shake, 0.9);
+          sfx("fall", 0.8);
+          for (let i = 0; i < 12; i++) puff(tmpV.set(Q.t.g.position.x + rand(-4, 4), EPI_Y, Q.t.g.position.z + rand(0, Q.t.H)), rand(3, 5), 1.6, 3, 12166020, 0.6, 1);
+        }
+      }
+      if (d.sink && T > d.sink) {
+        Q.t.g.position.y = Q.y0 - Math.min(Q.t.H * 0.5, (T - d.sink) * 1.1);
+        Q.t.body.rotation.x = Math.min(0.5, (T - d.sink) * 0.08);
+      }
+      if (d.drop && T > d.drop && !Q.landed) {
+        Q.vy = (Q.vy || 0) - 30 * dt;
+        Q.t.g.position.y += Q.vy * dt;
+        Q.t.body.rotation.z = Math.min(0.6, (T - d.drop) * 0.25);
+        if (Q.t.g.position.y < EPI_Y - 50.9) {
+          Q.t.g.position.y = EPI_Y - 50.9;
+          Q.landed = true;
+          flashT = Math.max(flashT, 1);
+          shake = Math.max(shake, 2.4);
+          sfx("boomkill", 1);
+          sfx("boom", 1);
+          for (let i = 0; i < 40; i++) puff(tmpV.set(Q.t.g.position.x + rand(-30, 30), EPI_Y - 50 + rand(0, 30), Q.t.g.position.z + rand(-30, 30)), rand(10, 18), 3, 8, i % 3 ? 16777215 : 16756800, 0.8, 6);
+        }
+      }
     }
     if (S.colossi) for (const t of S.colossi) {
       t.mixer.update(dt);
@@ -37076,27 +37329,366 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     if (fx.embers && Math.random() < dt * 25) puff(tmpV.set(rand(-14, 14), EPI_Y + rand(0, 4), rand(-20, 6)), 0.25, 0.2, 2.5, 16746558, 0.9, 2);
     if (fx.steam && Math.random() < dt * 20) puff(tmpV.set(rand(-25, 25), EPI_Y + rand(0, 6), rand(-40, -20)), rand(3, 6), 2, 3, 16777215, 0.6, 2.5);
     if (fx.sparkle && Math.random() < dt * 30) puff(tmpV.set((fx.sparkle[0] || 0) + rand(-0.8, 0.8), EPI_Y + rand(0.2, 2), (fx.sparkle[1] || 0) + rand(-0.8, 0.8)), 0.12, 0.08, 1.2, 16775360, 1, 1.4);
+    if (S.wires) for (let i = 0; i < S.wires.list.length; i++) S.wires.list[i].visible = T >= S.wires.t + i * 0.004;
     const c = sp.cam || {}, p = scnLerp(c.p || [0, 2, 10], c.p2, e), l = scnLerp(c.l || [0, 1, 0], c.l2, e);
     camera.position.set(p[0], EPI_Y + p[1], p[2]);
     camera.fov = c.fov || 50;
     tmpV2.set(l[0], EPI_Y + l[1], l[2]);
+    scnFxUpdate(T, dt, S, fx);
+  }
+  // ---- 1부 스토리 컷신 추가: 거대 나무 숲 포획전 · 유미르의 변신 · 라이너·베르톨트의 고백 · 월 마리아 탈환(에르빈 돌격·아르민 계승) ----
+  var XP_SIT1 = { LeftUpLeg: QE(-82, 0, -10), RightUpLeg: QE(-82, 0, 10), LeftLeg: QE(88, 0, 0), RightLeg: QE(88, 0, 0), Spine: QE(10, 0, 0), Head: QE(6, 0, 0) };
+  var SCN_FOREST_T = [[-14, -2], [14, -4], [-12, -24], [13, -26], [-16, -46], [15, -48], [-13, -66], [12, -70], [-26, 10], [27, 6], [-30, -34], [30, -38], [-9, 18], [10, 22], [-36, -12], [36, -16], [-24, -60], [24, -82], [0, -92], [-40, 30]];
+  var FOREST1 = [
+    { cap: "제57회 벽외 조사 — 거대 나무 숲. 높이 80m의 나무 사이로 리바이 반이 질주한다. 그 뒤를 여성형 거인이 쫓는다.", dur: 7, sky: "forest", ground: 4147756, props: [["trees"]], cast: [{ k: "levi", x: -1.6, y: 8, z: 6, ry: 0, air: true, move: [-1.6, -34] }, { k: "eren", x: 1.2, y: 7.4, z: 8, ry: 0, air: true, move: [1.2, -32] }, { k: "petra", x: -3.6, y: 9, z: 10, ry: 0, air: true, move: [-3.6, -30] }, { k: "oruo", x: 3.4, y: 8.6, z: 11, ry: 0, air: true, move: [3.4, -29] }], titans: [{ H: 14, v: "ftitan", kind: "normal", x: 0, z: 36, ry: Math.PI, act: "run", ts: 1.4, move: [0, -8] }], cam: { p: [7, 6, -40], p2: [6, 6.5, -52], l: [0, 8, -10], l2: [0, 8, -26], fov: 58 } },
+    { cap: "리바이: 뒤돌아보지 마라! 네 판단을 믿어! 지금 녀석을 거대 나무 숲 한가운데 함정으로 유인한다!", dur: 8, sky: "forest", ground: 4147756, props: [["trees"]], cast: [{ k: "levi", x: -1.2, y: 9, z: 0, ry: 0, air: true, move: [-1.2, -14], mt: 8 }, { k: "eren", x: 1.4, y: 8.6, z: 2.2, ry: 0, air: true, move: [1.4, -11.8], mt: 8 }], titans: [{ H: 14, v: "ftitan", kind: "normal", x: 0, z: 24, ry: Math.PI, act: "run", ts: 1.2, move: [0, 10], mt: 8 }], cam: { p: [-0.2, 9.5, -4.2], p2: [-0.2, 9.5, -18.2], l: [-1.2, 9.1, 0], l2: [-1.2, 9.1, -14], fov: 46 } },
+    { cap: "에르빈 단장의 신호탄. 숲 사방에서 수백 발의 구속 와이어가 일제히 발사되어, 여성형 거인을 나무 사이에 꽁꽁 묶어 버린다!", dur: 8, sky: "forest", ground: 4147756, props: [["trees"], ["wires", { x: 0, z: -12, t: 1.6, n: 170 }]], cast: [{ k: "erwin", x: 9, y: 18, z: -2, ry: -2.2 }], titans: [{ H: 14, v: "ftitan", kind: "normal", x: 0, z: -12, ry: 0.2 }], fx: { flare: [[0.6, 9, -2, 3070014]], flash: [1.6], shake: 0 }, cam: { p: [16, 5, 14], p2: [12, 7, 10], l: [0, 9, -12], fov: 54 } },
+    { cap: "여성형 거인이 절규하듯 포효한다 — 숲 전체가 흔들린다.", dur: 6, sky: "forest", ground: 4147756, props: [["trees"], ["wires", { x: 0, z: -12, t: 0, n: 170 }]], titans: [{ H: 14, v: "ftitan", kind: "normal", x: 0, z: -14, ry: 0.3 }], fx: { roar: [0.8] }, cam: { p: [2.5, 1.2, -2], p2: [2, 1.6, -4], l: [0, 12, -14], fov: 52 } },
+    { cap: "에르빈: 전 대원, 녀석을 뜯어먹으러 몰려드는 무지성 거인들을 저지하라! 저 녀석의 정체는... 인간이다!", dur: 10, sky: "forest", ground: 4147756, props: [["trees"], ["wires", { x: 0, z: -12, t: 0, n: 170 }]], cast: [{ k: "erwin", x: 9, y: 18, z: -2, ry: -2.2 }, { k: "levi", x: 7.6, y: 18, z: -0.4, ry: -2.4 }], titans: [{ H: 14, v: "ftitan", kind: "normal", x: 0, z: -14, ry: 0.3 }, { H: 9, kind: "normal", x: -30, z: -40, ry: 0.7, act: "run", move: [-5, -18] }, { H: 11, kind: "normal", x: 28, z: -44, ry: -0.6, act: "run", move: [5, -19] }, { H: 8, kind: "abnormal", x: -6, z: -60, ry: 0.1, act: "run", move: [-1.5, -20] }, { H: 12, kind: "normal", x: 32, z: 6, ry: -2.3, act: "walk", move: [4.5, -9] }], cam: { p: [11, 19.2, 1.5], l: [0, 6, -14], fov: 50 } },
+    { cap: "무지성 거인들이 여성형 거인의 몸을 뜯어먹고 — 뜨거운 증기 속에서, 그림자 하나가 숲 밖으로 빠져나간다.", dur: 8, sky: "forest", ground: 4147756, props: [["trees"]], titans: [{ H: 14, v: "ftitan", kind: "normal", x: 0, z: -14, ry: 0.3, sink: 0.5 }, { H: 9, kind: "normal", x: -4, z: -16, ry: 1.2 }, { H: 11, kind: "normal", x: 4, z: -17, ry: -1.3 }, { H: 8, kind: "abnormal", x: -1.5, z: -19, ry: 0.2 }, { H: 12, kind: "normal", x: 3, z: -10, ry: -2.6 }], cast: [{ k: "annie", x: 2, y: 4, z: -15, ry: -0.6, air: true, move: [30, -40], mt: 3, at: 4.6 }], fx: { heat: [0, 6, -14, 7] }, cam: { p: [-14, 7, 12], p2: [-10, 9, 6], l: [0, 6, -14], fov: 54 } }
+  ];
+  var UTGARD1 = [
+    { cap: "우트가르드 성. 붉은 달 아래, 입체기동장치가 없는 104기 신병들이 낡은 탑 꼭대기로 몰렸다.", dur: 7, sky: "night", ground: 3355443, props: [["castle", { x: 0, z: -6 }], ["moon", { x: -20, y: 38, z: -50 }]], cast: [{ k: "connie", x: -1.8, y: 19.6, z: -5, ry: Math.PI }, { k: "krista", x: -0.5, y: 19.6, z: -4.2, ry: Math.PI }, { k: "ymir104", x: 0.8, y: 19.6, z: -4.2, ry: Math.PI }, { k: "reiner", x: 2, y: 19.6, z: -5.4, ry: Math.PI }, { k: "bertolt", x: -0.6, y: 19.6, z: -7.4, ry: Math.PI }], titans: [{ H: 9, kind: "normal", x: -6, z: 0, ry: Math.PI - 0.3, act: "walk", ts: 0.4 }, { H: 11, kind: "normal", x: 5, z: 1, ry: Math.PI + 0.4, act: "walk", ts: 0.4 }, { H: 7, kind: "abnormal", x: 1, z: 3, ry: Math.PI }], cam: { p: [11, 25, 12], p2: [9, 23, 10], l: [0, 18.5, -5], fov: 50 } },
+    { cap: "유미르: 크리스타, 절대 죽지 마!! 내가 반드시 녀석들을 막아낼 테니까!!", dur: 8, sky: "night", ground: 3355443, props: [["castle", { x: 0, z: -6 }], ["moon", { x: -20, y: 38, z: -50 }]], cast: [{ k: "krista", x: -0.4, y: 19.6, z: -4.4, ry: Math.PI }, { k: "ymir104", x: 0.9, y: 19.6, z: -2.4, ry: Math.PI, rise: -20.5, rt: 1.6, riseAt: 4.4, gone: 6 }], titans: [{ H: 5, v: "jaw", kind: "normal", x: 1, z: 0, ry: Math.PI, at: 6, rise: 0 }, { H: 9, kind: "normal", x: -6, z: 2, ry: Math.PI - 0.3 }, { H: 11, kind: "normal", x: 6, z: 3, ry: Math.PI + 0.4 }], fx: { bolt: [[6, 1, 1]] }, cam: { p: [5, 23, 3], p2: [9, 13, 15], l: [0.4, 20, -3.6], l2: [1, 5, 0], fov: 50 } },
+    { cap: "턱 거인이 된 유미르가 탑을 기어오르는 거인 떼 한가운데로 뛰어든다.", dur: 8, sky: "night", ground: 3355443, props: [["castle", { x: 0, z: -6 }], ["moon", { x: -20, y: 38, z: -50 }]], titans: [{ H: 5, v: "jaw", kind: "normal", x: -3, z: 4, ry: 1.6, act: "run", ts: 1.3, move: [6, 5] }, { H: 9, kind: "normal", x: 3, z: 5, ry: -1.5, fall: 3.2 }, { H: 11, kind: "normal", x: 7, z: 2, ry: -2, fall: 6 }, { H: 8, kind: "abnormal", x: -6, z: 8, ry: 2.4 }], fx: { slash: [[3, 3, 8, 5], [5.8, 7, 9, 2]] }, cam: { p: [-4, 3, 22], p2: [2, 4, 20], l: [2, 4, 4], fov: 50 } }
+  ];
+  var REVEAL1 = [
+    { cap: "월 로제 성벽 위. 라이너와 베르톨트가 에렌 앞에 선다.", dur: 6, sky: "day", noGround: true, props: [["walltop"]], cast: [{ k: "eren", x: 0, z: 2, ry: 0 }, { k: "reiner", x: -0.7, z: -2.2, ry: Math.PI }, { k: "bertolt", x: 0.9, z: -2.6, ry: Math.PI }, { k: "scout", x: -1.6, z: 5, ry: 0.3, scarf: true }], cam: { p: [6, 1.4, 4], p2: [5, 1.2, 1], l: [0, 0.9, -0.4], fov: 46 } },
+    { cap: "라이너: 5년 전, 우리가 성벽을 부수고 인류에 대한 공격을 시작했다. 내가 갑옷 거인이고, 옆에 있는 베르톨트가 초대형 거인이야.", dur: 11, sky: "day", noGround: true, props: [["walltop"]], cast: [{ k: "eren", x: 0, z: 2, ry: 0 }, { k: "reiner", x: -0.7, z: -2.2, ry: Math.PI }, { k: "bertolt", x: 0.9, z: -2.6, ry: Math.PI }], cam: { p: [0.2, 1.05, 0.9], p2: [0.1, 1.0, 0.4], l: [-0.6, 0.95, -2.2], fov: 38 } },
+    { cap: "에렌: 이 배신자 놈들!! 용서 못 해!! — 분노와 배신감 속에서, 황금빛 번개가 벽 위를 가른다.", dur: 8, sky: "storm", noGround: true, props: [["walltop"]], cast: [{ k: "eren", x: 0, z: 2, ry: 0, gone: 3.1 }, { k: "reiner", x: -0.7, z: -2.2, ry: Math.PI, gone: 3.1 }], titans: [{ H: 15, kind: "normal", v: "ally", x: 0, z: 3, ry: Math.PI, at: 3.1 }, { H: 15, kind: "steel", v: "steel", x: -1, z: -6, ry: 0, at: 3.3 }], fx: { bolt: [[3, 0, 2], [3.2, -0.7, -2.2]] }, cam: { p: [0.6, 1.1, 4.2], p2: [10, 9, 26], l: [0, 1, 1.4], l2: [0, 9, -1], fov: 44 } },
+    { cap: "성벽 위에서 반신만 변신한 초대형 거인이 그대로 벽 아래로 떨어진다 — 거대한 열풍과 섬광이 일대를 덮친다.", dur: 8, sky: "storm", noGround: true, props: [["walltop"]], titans: [{ H: 60, kind: "colossal", x: -28, z: -8, y: -30, ry: Math.PI / 2, drop: 1.4 }], fx: { heat: [-28, 10, -8, 12] }, cam: { p: [-80, -14, 50], p2: [-76, -18, 44], l: [-26, -22, -8], fov: 58 } }
+  ];
+  var SHIGA1 = [
+    { cap: "월 마리아 탈환 작전. 시간시나 구 외벽 밖에서, 짐승 거인이 바위를 부숴 산탄처럼 던진다!", dur: 7, sky: "day", ground: 9077889, titans: [{ H: 17, kind: "thrower", v: "beast", x: 0, z: -14, ry: 0 }], fx: { rocks: [[2.2, 2, 15, -10, 0, 8, 70, 40], [5, -2, 15, -10, 0, 8, 70, 40]], shake: 0 }, cam: { p: [6, 1.2, 10], l: [0, 12, -14], fov: 52 } },
+    { cap: "바위 파편이 지붕을 뚫고 쏟아진다. 조사병단이 전멸할 위기다.", dur: 7, sky: "day", ground: 9077889, props: [["houses", { n: 16, z0: -20, z1: 14 }]], cast: [{ k: "recruit", x: -1, z: 2, ry: 0.3 }, { k: "recruit", x: 1.2, z: 3, ry: -0.2 }, { k: "recruit", x: 2.6, z: 1, ry: 0.5 }], fx: { rocks: [[0.6, 0, 40, -60, 0, 0, 62, 60], [2.6, 6, 40, -60, 0, 0, 60, 60], [4.6, -6, 40, -60, 0, 0, 62, 60]] }, cam: { p: [0, 2, 12], l: [0, 6, -10], fov: 58 } },
+    { cap: "에르빈: 병사들이여, 분노하라! 병사들이여, 외쳐라! 병사들이여, 싸워라!! 심장을 바쳐라!!", dur: 11, sky: "day", ground: 9077889, props: [["houses", { n: 10, x0: 16, x1: 30, z0: -40, z1: 20 }]], cast: [{ k: "erwin", x: 0, z: 4, ry: 0, move: [0, -22], mt: 11 }].concat([-3, -1.5, 1.5, 3, -2.2, 0, 2.2].map((x, i) => ({ k: "recruit", x, z: 6.5 + (i > 3 ? 2 : 0), ry: 0, move: [x, -19.5 + (i > 3 ? 2 : 0)], mt: 11 }))), fx: { flare: [[1, 0, 4, 16733525]] }, cam: { p: [1.5, 1.3, -2], p2: [1.5, 1.3, -24], l: [0, 1.2, 4], l2: [0, 1.2, -18], fov: 50 } },
+    { cap: "리바이: (연막 속에서 기습 돌진하며 짐승 거인을 순식간에 난도질한다) 너는 내가 썰어버린다고... 맹세했거든!!", dur: 9, sky: "day", ground: 9077889, cast: [{ k: "levi", air: true, orbit: [0, 10, -8, 6.5, 3.2, 0], at: 1.6 }], titans: [{ H: 17, kind: "thrower", v: "beast", x: 0, z: -8, ry: 0, fall: 6.4 }], fx: { smoke: [[0.2, 0, -2, 1]], slash: [[2.2, -1.6, 11, -7], [2.9, 1.8, 13, -8], [3.6, 0, 15, -9], [4.3, -2, 6, -7], [5, 2, 7, -8], [5.7, 0, 15.5, -8.6]] }, cam: { p: [8, 4, 10], p2: [9, 6, 14], l: [0, 10, -8], l2: [0, 3, 0], fov: 56 } }
+  ];
+  var ARMIN1 = [
+    { cap: "초대형 거인의 초고열 증기. 아르민은 와이어로 몸을 묶은 채 끝까지 버텼다 — 에렌에게 승리의 틈을 만들기 위해.", dur: 8, sky: "fire", ground: 6033468, titans: [{ H: 60, kind: "colossal", x: 0, z: -18, ry: 0 }], cast: [{ k: "hero", x: 0, z: 2, ry: Math.PI, sit: true }], fx: { heat: [0, 2, -4, 5] }, cam: { p: [1.4, 0.7, 4.8], p2: [1.2, 0.9, 5.4], l: [0, 1.4, -2], fov: 58 } },
+    { cap: "에렌: 아르민은... 나처럼 증오만 품은 녀석이 아니야! 바다를 보러 가자고 말해준 건... 언제나 아르민이었단 말이야!!", dur: 11, sky: "sunset", ground: 7034436, props: [["rubble", { n: 10, r: 6 }]], cast: [{ k: "hero", x: 0, z: 0, ry: 1.57, fall: 0 }, { k: "eren", x: -1.1, z: -0.6, ry: -2.2 }, { k: "levi", x: 1.4, z: -0.9, ry: 2.4 }], cam: { p: [-2.4, 1.1, 1.6], p2: [-2.2, 1.0, 1.2], l: [-0.8, 0.9, -0.5], fov: 40 } },
+    { cap: "거인화 주사. 무지성 거인이 된 아르민이 베르톨트를 집어삼키고 — 초대형 거인의 힘을 이어받는다.", dur: 8, sky: "sunset", ground: 7034436, titans: [{ H: 13, kind: "normal", v: "skinny", x: 0, z: -6, ry: 0 }], cast: [{ k: "bertolt", x: 0, y: 9.4, z: -4.6, ry: Math.PI, gone: 4.4 }], fx: { bolt: [[4.3, 0, -5]], heat: [0, 8, -6, 4] }, cam: { p: [5, 6, 8], p2: [8, 9, 14], l: [0, 9.5, -5], fov: 50 } },
+    { cap: "증기가 걷히자, 사람으로 돌아온 아르민이 천천히 눈을 떴다.", dur: 6, sky: "sunset", ground: 7034436, cast: [{ k: "hero", x: 0, z: 0, ry: Math.PI, sit: true }, { k: "eren", x: -1, z: 1.2, ry: 2.4 }], fx: { heat: [0, 0.5, 0, 3] }, cam: { p: [0.6, 0.6, 2.2], l: [0, 0.4, 0], fov: 40 } }
+  ];
+  function scnFxUpdate(T, dt, S, fx) {
+    const at = (t) => T >= t && T - dt < t;
+    for (const b of fx.bolt || []) if (at(b[0])) {
+      const m = epiAdd(new Mesh(new CylinderGeometry(0.5, 1.4, 60, 8, 1, true), new MeshBasicMaterial({ color: 16765514, transparent: true, opacity: 1, blending: AdditiveBlending, depthWrite: false, fog: false })), b[1], 30, b[2]);
+      S.bolts.push({ m, t: 0 });
+      flashT = Math.max(flashT, 0.6);
+      shake = Math.max(shake, 1.4);
+      sfx("crit", 1);
+      sfx("boom", 0.8);
+      for (let i = 0; i < 14; i++) puff(tmpV.set(b[1] + rand(-2, 2), EPI_Y + rand(0, 6), b[2] + rand(-2, 2)), rand(2, 4), 1.4, 3, i % 2 ? 16777215 : 16769162, 0.8, 3);
+    }
+    for (let i = S.bolts.length - 1; i >= 0; i--) {
+      const b = S.bolts[i];
+      b.t += dt;
+      b.m.material.opacity = Math.max(0, 1 - b.t / 0.7) * (0.6 + Math.random() * 0.4);
+      b.m.scale.x = b.m.scale.z = 1 + Math.random() * 0.6;
+      if (b.t > 0.7) b.m.visible = false;
+    }
+    for (const r of fx.rocks || []) if (at(r[0])) {
+      if (!S.rg) S.rg = [new DodecahedronGeometry(0.35), new DodecahedronGeometry(0.7), new DodecahedronGeometry(1.2)];
+      const mat = epiMat(r[8] || 9081720);
+      for (let i = 0; i < r[7]; i++) {
+        const m = epiAdd(new Mesh(S.rg[i % 3], mat), r[1] + rand(-1.5, 1.5), r[2] + rand(-1, 1), r[3] + rand(-1, 1));
+        m.castShadow = true;
+        S.flying.push({ m, v: new Vector3(r[4] + rand(-14, 14), r[5] + rand(-4, 10), r[6] * rand(0.75, 1.1)), w: new Vector3(rand(-6, 6), rand(-6, 6), rand(-6, 6)), h: [0.35, 0.7, 1.2][i % 3] });
+      }
+      sfx("boom", 0.7);
+      shake = Math.max(shake, 0.8);
+    }
+    for (const f of S.flying) {
+      if (f.v.lengthSq() === 0) continue;
+      f.v.y -= 25 * dt;
+      f.m.position.addScaledVector(f.v, dt);
+      f.m.rotation.x += f.w.x * dt;
+      f.m.rotation.y += f.w.y * dt;
+      if (f.m.position.y < EPI_Y - 0.9 + f.h) {
+        f.m.position.y = EPI_Y - 0.9 + f.h;
+        f.v.set(0, 0, 0);
+        puff(tmpV.copy(f.m.position), rand(1.2, 2.4), 1.2, 2, 11112602, 0.6, 1);
+        if (Math.random() < 0.3) sfx("thud", 0.4);
+      }
+    }
+    for (const g of fx.gun || []) if (at(g[0])) { // 산탄총 불꽃
+      flashT = Math.max(flashT, 0.08);
+      sfx("hard", 0.6);
+      for (let i = 0; i < 6; i++) puff(tmpV.set(g[1], EPI_Y + g[2], g[3]), rand(0.3, 0.6), 0.22, 2.4, i % 2 ? 16768358 : 16750122, 1, 0.3);
+      for (let i = 0; i < 3; i++) puff(tmpV.set(g[1], EPI_Y + g[2], g[3]), rand(0.6, 1.1), 0.9, 0.6, 13421772, 0.5, 0.4);
+    }
+    if (fx.mist && Math.random() < dt * 14) puff(tmpV.set(camera.position.x + rand(-18, 18), EPI_Y + rand(-0.5, 3), camera.position.z + rand(-26, 4)), rand(4, 8), 3, 0.6, 15132397, 0.35, 0.2);
+    if (fx.rain) for (let i = 0; i < 6; i++) puff(tmpV.set(camera.position.x + rand(-10, 10), EPI_Y + rand(2, 10), camera.position.z + rand(-14, 2)), 0.05, 0.35, 0.1, 13684944, 0.7, -14);
+    if (S.fire && Math.random() < dt * 30) puff(tmpV.set(S.fire[0] + rand(-0.2, 0.2), EPI_Y - 0.6, S.fire[1] + rand(-0.2, 0.2)), rand(0.18, 0.35), 0.7, 0.15, pick([16750122, 16763226, 16738836]), 0.95, 1.4);
+    if (S.river && Math.random() < dt * 10) puff(tmpV.set((S.river.x || 0) + rand(-5, 5), EPI_Y - 0.7, camera.position.z + rand(-20, 6)), rand(0.6, 1.2), 1, 0.3, 15132397, 0.5, 0.1);
+    for (const c of fx.crystal || []) {
+      if (at(c[0])) {
+        S.cry = [];
+        const cm = new MeshStandardMaterial({ color: 9091071, emissive: 3376349, emissiveIntensity: 0.8, roughness: 0.1, transparent: true, opacity: 0.8 });
+        for (let i = 0; i < 40; i++) {
+          const an = rand(-1.4, 1.4) + (c[4] || 0), r = c[3] * rand(0.7, 1.1), h = rand(4, 14);
+          const m = epiAdd(new Mesh(new ConeGeometry(rand(0.6, 1.6), h, 6), cm), c[1] + Math.sin(an) * r, h / 2 - 0.9, c[2] + Math.cos(an) * r);
+          m.rotation.set(rand(-0.3, 0.3), 0, rand(-0.3, 0.3));
+          m.scale.setScalar(0.01);
+          S.cry.push(m);
+        }
+        flashT = Math.max(flashT, 0.4);
+        sfx("crit", 0.8);
+      }
+      if (S.cry && T >= c[0]) for (const m of S.cry) m.scale.setScalar(Math.min(1, (T - c[0]) / 1.4));
+    }
+    for (const b of fx.throwb || []) { // 화약통 던지기: [시각, 출발 x,y,z, 도착 x,y,z]
+      if (at(b[0])) {
+        const m = epiAdd(new Mesh(new CylinderGeometry(0.35, 0.35, 0.8, 10), epiMat(7029554)), b[1], b[2], b[3]);
+        S.barrels.push({ m, b, t: 0, done: false });
+      }
+    }
+    if (S.ship && S.ship.props) for (const pr of S.ship.props) pr.rotation.x += dt * 20;
+    for (const B of S.barrels) {
+      if (B.done) continue;
+      B.t += dt;
+      const k2 = Math.min(1, B.t / 1.1), b = B.b;
+      B.m.position.set(b[1] + (b[4] - b[1]) * k2, EPI_Y + b[2] + (b[5] - b[2]) * k2 + Math.sin(Math.PI * k2) * 4, b[3] + (b[6] - b[3]) * k2);
+      B.m.rotation.x += dt * 8;
+      if (k2 >= 1) {
+        B.done = true;
+        B.m.visible = false;
+        flashT = Math.max(flashT, 0.4);
+        shake = Math.max(shake, 2.2);
+        sfx("boomkill", 1);
+        for (let i = 0; i < 30; i++) puff(tmpV.set(b[4] + rand(-4, 4), EPI_Y + b[5] + rand(-3, 4), b[6] + rand(-4, 4)), rand(4, 9), rand(1, 1.8), 8, i % 3 ? 16756800 : 16773824, 0.9, 4);
+      }
+    }
+    for (const s of fx.smoke || []) if (T >= s[0] && T < s[0] + (s[3] || 1.6) && Math.random() < dt * 40) puff(tmpV.set(s[1] + rand(-5, 5), EPI_Y + rand(0, 9), s[2] + rand(-5, 5)), rand(4, 8), 1.6, 3, 9408399, 0.7, 1.5);
+    for (const f of fx.flare || []) if (T >= f[0] && T < f[0] + 1.4) puff(tmpV.set(f[1], EPI_Y + 2 + (T - f[0]) * 30, f[2]), 1.2, 2.2, 0.3, f[3], 0.95, 0.2);
+    for (const r of fx.roar || []) {
+      if (at(r)) sfx("roar", 1);
+      if (T >= r && T < r + 1.6) shake = Math.max(shake, 1.8);
+    }
+    for (const s of fx.slash || []) if (at(s[0])) {
+      flashT = Math.max(flashT, 0.15);
+      sfx("cut", 1);
+      for (let i = 0; i < 10; i++) puff(tmpV.set(s[1], EPI_Y + s[2], s[3]), rand(0.6, 1.2), 0.5, 4, i % 3 ? 16777215 : 11538450, 0.9, 1);
+    }
+    if (fx.heat && Math.random() < dt * 24) {
+      const h = fx.heat;
+      puff(tmpV.set(h[0] + rand(-h[3], h[3]), EPI_Y + h[1] + rand(-2, 4), h[2] + rand(-h[3], h[3])), rand(3, 6), 2.2, 3, Math.random() < 0.7 ? 16777215 : 16752190, 0.55, 4);
+    }
+    // 입자·섬광·흔들림: 컷신 중에는 게임 루프가 돌지 않아 여기서 직접 처리한다
+    updateParts(dt);
+    flashT = Math.max(0, flashT - dt);
+    cutFlash(Math.min(1, flashT * 2.2));
+    if (shake > 0.01) {
+      shake = Math.max(0, shake - dt * 1.5);
+      camera.position.x += rand(-1, 1) * shake * 0.25;
+      camera.position.y += rand(-1, 1) * shake * 0.25;
+    }
+  }
+  // 이야기 중 전투 연출: 웨이브가 시작될 때 대사·흔들림
+  function chBeat(w) {
+    const nm = CH[chapter].name;
+    if (/제57회/.test(nm)) {
+      if (w === 1) bark("에르빈", "전 대원, 녀석을 뜯어먹으러 몰려드는 무지성 거인들을 저지하라!");
+      if (w === 2) {
+        shake = Math.max(shake, 1.4);
+        sfx("roar", 1);
+        msg("여성형 거인의 포효! 무지성 거인들이 숲으로 몰려든다", 3, "#ff9a5a");
+      }
+    }
+    if (/우트가르드/.test(nm) && w === 2) {
+      bark("유미르", "크리스타, 절대 죽지 마!! 내가 반드시 녀석들을 막아낼 테니까!!");
+      flashT = Math.max(flashT, 0.3);
+      sfx("crit", 0.8);
+      msg("유미르가 턱 거인으로 변신해 탑을 지킨다!", 3, "#ffd27a");
+    }
+    if (/시간시나 구 탈환전/.test(nm)) {
+      if (w === 2) bark("에르빈", "병사들이여, 분노하라! 병사들이여, 외쳐라! 병사들이여, 싸워라!! 심장을 바쳐라!!");
+      if (w === 3) bark("리바이", "너는 내가 썰어버린다고... 맹세했거든!!");
+    }
+  }
+  // 1부 4장 거대 나무 숲 맵: 높이 70~100m의 나무 사이를 와이어로 난다
+  var forestGround1 = mkGroundTex("#55663a", 70, 110), barkMat1 = new MeshStandardMaterial({ color: 5654330, roughness: 1 }), leafMat1 = new MeshStandardMaterial({ color: 3828785, roughness: 1 });
+  function buildForest1() {
+    addGround(forestGround1);
+    for (let i = 0; i < 70; i++) {
+      const x = rand(-175, 175), z = rand(-175, 175);
+      if (Math.hypot(x, z) < 24 || cyls.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 14)) continue;
+      const r = rand(3.5, 6), h = rand(70, 100);
+      const tr = new Mesh(new CylinderGeometry(r * 0.8, r * 1.2, h, 9), barkMat1);
+      tr.position.set(x, h / 2, z);
+      tr.castShadow = tr.receiveShadow = true;
+      world.add(tr);
+      targets.push(tr);
+      cyls.push({ x, z, r, h });
+      const lf = new Mesh(new SphereGeometry(r * 4.2, 9, 7), leafMat1);
+      lf.scale.y = 0.55;
+      lf.position.set(x, h + r, z);
+      lf.castShadow = true;
+      world.add(lf);
+      targets.push(lf);
+      for (let k = 0; k < 2; k++) {
+        const br = new Mesh(new CylinderGeometry(0.6, 1, r * 4, 6), barkMat1), a = rand(0, 6.28), y = rand(h * 0.45, h * 0.85);
+        br.position.set(x + Math.sin(a) * r * 2, y, z + Math.cos(a) * r * 2);
+        br.rotation.set(Math.cos(a) * 1.2, 0, -Math.sin(a) * 1.2);
+        world.add(br);
+        targets.push(br);
+      }
+    }
+    bounds = { x0: -185, x1: 185, z0: -185, z1: 185 };
+    addSupply(0, 0, 6);
+    addSupply(-100, 90, 14);
+    addSupply(100, -90, 14);
+  }
+  // ---- 1부 8장 오르부드: 왕정 쿠데타(케니 부대) · 지하 예배당 · 120m 로드 레이스 거인 ----
+  var KENNY1 = [
+    { cap: "월 시나, 트로스트 구 시가지. 마차를 호위하던 리바이 반 머리 위 — 지붕에서 검은 모자의 그림자들이 강하한다.", dur: 7, sky: "day", ground: 9077889, props: [["houses", { n: 18, x0: 7, x1: 22, z0: -40, z1: 20 }], ["wagon", { x: 0, z: -1 }]], cast: [{ k: "levi", x: -1.6, z: 2, ry: Math.PI }, { k: "recruit", x: 1.6, z: 2.6, ry: Math.PI }, { k: "recruit", x: 1.8, z: -4, ry: 0.3 }, { k: "kenny", x: -2, y: 13, z: -9, ry: 0, air: true, rise: -12.5, rt: 1.4, riseAt: 1.4 }, { k: "mp", x: 3.5, y: 14, z: -11, ry: 0, air: true, rise: -14, rt: 1.6, riseAt: 1.8 }, { k: "mp", x: -5, y: 15, z: -12, ry: 0.3, air: true, rise: -15, rt: 1.6, riseAt: 2.1 }], cam: { p: [3, 1.2, 9], p2: [2, 1.6, 7], l: [0, 6, -8], l2: [-1, 2, -6], fov: 54 } },
+    { cap: "케니: 요오, 리바이! 좀 컸냐?! 더러운 시궁창 쥐새끼가 제법 병사 흉내를 내고 있잖냐!! 빵야!!", dur: 9, sky: "day", ground: 9077889, props: [["houses", { n: 18, x0: 7, x1: 22, z0: -40, z1: 20 }]], cast: [{ k: "kenny", x: -2, y: 0.5, z: -9, ry: 0.15, air: true }, { k: "mp", x: 3.5, z: -11, ry: -0.2 }], fx: { gun: [[7.6, -1.7, 1.2, -8.2], [7.75, -2.3, 1.2, -8.2]] }, cam: { p: [-1.2, 1.4, -6], p2: [-1.5, 1.5, -6.6], l: [-2, 1.3, -9], fov: 40 } },
+    { cap: "리바이: 케니이이이!! 전원 산개해! 저 녀석들의 목표는 거인이 아니라 우리 조사병단이다!!", dur: 8, sky: "day", ground: 9077889, props: [["houses", { n: 18, x0: 7, x1: 22, z0: -40, z1: 20 }]], cast: [{ k: "levi", x: -1.6, z: 2, ry: Math.PI, air: true, rise: 7, rt: 1.2, riseAt: 5.6 }], fx: { gun: [[1, -2, 1.2, -7], [2.6, 3, 1.4, -8], [4.2, -2, 1.2, -7]] }, cam: { p: [-1.2, 1.2, 4.8], l: [-1.6, 1.1, 2], l2: [-1.6, 4, 2], fov: 40 } },
+    { cap: "케니 부대가 공중에서 산탄총 불꽃을 뿜으며 쫓아온다 — 리바이가 지붕과 골목 사이를 초고속으로 빠져나가며 반격한다!", dur: 9, sky: "day", ground: 9077889, props: [["houses", { n: 22, x0: 6, x1: 22, z0: -60, z1: 30 }]], cast: [{ k: "levi", x: 0, y: 8, z: 0, ry: 0, air: true, move: [0, -70], mt: 9 }, { k: "kenny", x: -2, y: 10, z: 14, ry: 0, air: true, move: [-2, -50], mt: 9 }, { k: "mp", x: 3, y: 11, z: 18, ry: 0, air: true, move: [3, -40], mt: 9, fall: 6.2, gone: 7.2 }, { k: "mp", x: -4, y: 9, z: 20, ry: 0, air: true, move: [-4, -38], mt: 9 }], fx: { gun: [[1.4, -2, 10.2, 8], [2.4, 3, 11.2, 8], [3.6, -2, 10.2, 2], [4.4, -4, 9.2, 2], [5.4, -2, 10.2, -4], [7.4, -2, 10.2, -16]], slash: [[6.1, 3, 11, -10]] }, cam: { p: [6, 9, -10], p2: [6, 9, -58], l: [0, 9, 2], l2: [0, 9, -50], fov: 56 } }
+  ];
+  var CHAPEL1 = [
+    { cap: "레이스 가문의 지하 예배당. 푸른 수정 기둥 사이, 쇠사슬에 묶인 에렌 앞에서 — 로드 레이스가 히스토리아에게 거인화 주사를 건넨다.", dur: 9, sky: "paths", ground: 1712432, props: [["chapel"]], cast: [{ k: "eren", x: 0, z: -4.4, ry: 0 }, { k: "rod", x: -1.6, z: -1.2, ry: 2.6 }, { k: "krista", x: 0.6, z: -0.8, ry: Math.PI + 0.2 }], cam: { p: [4, 1.6, 5], p2: [3, 1.4, 3.6], l: [0, 1, -2.4], fov: 46 } },
+    { cap: "히스토리아: 인류 따위 멸망해도 상관없어!! 난 나쁜 아이라도 상관없어! 에렌, 지금 구해줄게!!", dur: 10, sky: "paths", ground: 1712432, props: [["chapel"]], cast: [{ k: "rod", x: -1.6, z: -1.2, ry: 2.6 }, { k: "krista", x: 0.6, z: -0.8, ry: Math.PI + 0.2 }], fx: { slash: [[6.6, 0.4, -0.7, -0.3]], flash: [6.6] }, cam: { p: [1.8, 1.0, 1.4], l: [0.5, 0.95, -0.8], fov: 38 } },
+    { cap: "바닥에 흐른 척수액을 핥은 로드 레이스 — 노란 번개가 지하 예배당을 집어삼키고, 천장이 무너져 내린다.", dur: 7, sky: "paths", ground: 1712432, props: [["chapel"]], cast: [{ k: "rod", x: -1.6, z: -1.2, ry: 2.6, sit: true, gone: 2.2 }], fx: { bolt: [[2.1, -1.6, -1.2]], rocks: [[2.6, 0, 26, -4, 0, -10, 0, 40], [3.8, -4, 26, -2, 0, -10, 0, 40]], heat: [-1.6, 4, -1.2, 6] }, cam: { p: [5, 2, 7], l: [-1, 4, -2], fov: 56 } },
+    { cap: "에렌: 모두 내 등 뒤로 모여!! — 갑옷 거인의 경질화 약병을 깨문 에렌이, 푸른 수정 기둥을 일으켜 동료들을 감싼다.", dur: 8, sky: "paths", ground: 1712432, props: [["chapel"]], titans: [{ H: 15, kind: "normal", v: "ally", x: 0, z: -2, ry: Math.PI, at: 0.6 }], cast: [{ k: "levi", x: -1, z: -6, ry: 0 }, { k: "krista", x: 0.4, z: -6.4, ry: 0 }, { k: "hero", x: 1.4, z: -6, ry: 0 }], fx: { bolt: [[0.5, 0, -2]], crystal: [[2.2, 0, -4, 7, Math.PI]], rocks: [[1.2, 0, 30, -4, 0, -10, 0, 50]] }, cam: { p: [7, 4, 8], p2: [9, 6, 12], l: [0, 6, -3], fov: 54 } },
+    { cap: "리바이: 잘 해냈다, 에렌! 전원 지상 오르부드 구로 올라가 저 120m짜리 괴물을 요격한다!!", dur: 9, sky: "fire", ground: 6033468, titans: [{ H: 120, kind: "colossal", x: 0, z: -150, ry: 0, pitch: 1.25, move: [0, -120], mt: 9 }], fx: { heat: [0, 20, -80, 40] }, cam: { p: [130, 26, -30], p2: [120, 30, -20], l: [0, 22, -70], l2: [0, 24, -50], fov: 60 } }
+  ];
+  var ROD_FIN = [
+    { cap: "로드 레이스 거인이 성벽에 얼굴을 걸쳤다 — 아르민과 에렌이 벌어진 입속으로 화약통을 던져 넣는다!", dur: 7, sky: "fire", noGround: true, props: [["walltop"]], titans: [{ H: 120, kind: "colossal", x: -114, y: -50, z: 0, ry: Math.PI / 2, pitch: 1.08 }], cast: [{ k: "hero", x: -3.4, z: 1.4, ry: Math.PI / 2 }, { k: "eren", x: -3.4, z: -1.4, ry: Math.PI / 2 }], fx: { throwb: [[1.4, -3.4, 1, 1.4, -14, 4, 0.5], [2.2, -3.4, 1, -1.4, -14, 4, -0.5]], heat: [-14, 4, 0, 8] }, cam: { p: [6, 3, 12], l: [-10, 4, 0], fov: 58 } },
+    { cap: "입속에서 터진 화약이 거인의 머리를 날려 버린다 — 하늘로 흩어지는 살점 사이에, 본체가 보인다!", dur: 6, sky: "fire", noGround: true, props: [["walltop"]], fx: { rocks: [[0.3, -14, 6, 0, 0, 22, 0, 60, 10498362]], flash: [0.3], heat: [-14, 6, 0, 10], shake: 0 }, cam: { p: [10, 2, 16], l: [-14, 12, 0], fov: 62 } }
+  ];
+  var ROD_HIST = [
+    { cap: "히스토리아: 내가... 인류의 여왕, 히스토리아 레이스다!!", dur: 6, sky: "fire", noGround: true, props: [["walltop"]], cast: [{ k: "krista", air: true, orbit: [-14, 14, 0, 4, 4, 0] }], fx: { slash: [[4.4, -14, 14, 0]], flash: [4.4], heat: [-14, 10, 0, 8] }, cam: { p: [-4, 12, 14], l: [-14, 14, 0], fov: 50 } },
+    { cap: "공중 회전 베기가 로드 레이스 거인의 본체를 두 동강 냈다 — 완전 토벌. 그날, 히스토리아는 벽 안 인류의 여왕이 되었다.", dur: 7, sky: "sunset", noGround: true, props: [["walltop"]], cast: [{ k: "krista", x: -1, z: 0, ry: Math.PI / 2 }, { k: "levi", x: 1.4, z: 1.2, ry: -2 }, { k: "hero", x: 1.2, z: -1.4, ry: -1.4 }], fx: { heat: [-20, -10, 0, 20] }, cam: { p: [3, 1.2, 4.5], l: [-0.6, 0.9, 0], fov: 44 } }
+  ];
+  // 보스 체력이 15% 아래로 떨어지면: 화약통 컷신 → 본체 베기 QTE → 히스토리아의 일격
+  function rodBack() {
+    hero.visible = !shift.on;
+    for (const t of titans) t.g.visible = !t.removed;
+    hud.style.display = "block";
+  }
+  function rodFinale(t) {
+    t.rodBusy = true;
+    t.stun = Math.max(t.stun, 999);
+    epiRun(scnList(ROD_FIN), () => {
+      rodBack();
+      libQTE((ok) => {
+        if (ok) epiRun(scnList(ROD_HIST), () => {
+          rodBack();
+          t.rodDone = true;
+          t.rodBusy = false;
+          killTitan(t, 40);
+          stamp("완전 토벌");
+        });
+        else {
+          t.rodBusy = false;
+          t.stun = 0;
+          t.nhp = t.nhpMax * 0.3;
+          msg("본체를 놓쳤다! 거인이 다시 일어선다 — 목덜미를 노려라", 3, "#ff9a5a");
+        }
+      }, "🗡 본체를 베어라!");
+    });
   }
   function scnList(specs) {
     return specs.map((sp) => ({ cap: sp.cap, dur: sp.dur || 8, setup: () => scnSetup(sp), update: scnUpdate }));
+  }  // ---- 3부 천지전 6페이즈: 비행정 강하 · 아홉 거인 군단 · 팔코 · 지크 처단 · 아르민 대폭발 · (앞니 QTE·입안은 최종장) ----
+  var RIB = [["ribs"]];
+  var TJ_P1 = [
+    { cap: "살타 요새 상공. 붉은 증기와 검은 구름이 소용돌이친다 — 오니안코폰의 비행정이 300m 시조의 거인 등뼈 위로 다가간다.", dur: 8, sky: "red", ground: 4864539, props: RIB.concat([["airship", { x: 0, y: 26, z: 4 }]]), cast: [["levi", -3], ["scout", -1.8], ["hero", -0.6], ["jean", 0.6], ["connie", 1.8], ["reiner", 3], ["pieck", 4]].map(([k, x], i) => ({ k, x, y: 24.6, z: 4, ry: 0, air: true, rise: -20, rt: 2.4, riseAt: 3 + i * 0.25, bandage: k === "levi", scarf: k === "scout" })), fx: { embers: true, steam: true }, cam: { p: [16, 20, 24], p2: [12, 14, 22], l: [0, 24, 4], l2: [0, 8, 0], fov: 56 } },
+    { cap: "아르민: 에렌! 나와 대화해 줘! 대답해, 에렌!!", dur: 7, sky: "red", ground: 4864539, props: RIB, cast: [{ k: "hero", x: 0, y: 9, z: 0, ry: Math.PI, air: true, rise: -3, rt: 7, riseAt: 0.01 }], fx: { embers: true }, cam: { p: [0.6, 9.6, -2], p2: [0.5, 7, -2], l: [0, 9.1, 0], l2: [0, 6.3, 0], fov: 42 } },
+    { cap: "라이너: 저 짐승 거인은 가짜다! 에렌 본체는 시조의 거인 머리 쪽에 있어!! — 공중에서 갑옷 거인이 되어 짐승 거인을 덮친다.", dur: 9, sky: "red", ground: 4864539, props: RIB, cast: [{ k: "reiner", x: -4, y: 14, z: 6, ry: Math.PI, air: true, gone: 3 }], titans: [{ H: 15, kind: "steel", v: "steel", x: -4, z: 4, ry: Math.PI, at: 3.1, lunge: 5 }, { H: 17, kind: "thrower", v: "beast", x: -3, z: -12, ry: 0, fall: 6.4 }], fx: { bolt: [[3, -4, 6]], embers: true }, cam: { p: [12, 6, 10], l: [-3, 8, -2], fov: 56 } },
+    { cap: "리바이: 전원 산개해! 역대 아홉 거인들이 깨어나고 있다!!", dur: 8, sky: "red", ground: 4864539, props: RIB, cast: [{ k: "levi", x: 0, z: 0, ry: Math.PI, bandage: true }], titans: [{ H: 15, v: "hammer", kind: "steel", x: -12, z: -24, y: -16, rise: 16, rt: 3, ry: 0.3 }, { H: 12, v: "cart", kind: "normal", x: 10, z: -22, y: -14, rise: 14, rt: 3.4, ry: -0.4 }, { H: 6, v: "jaw", kind: "normal", x: 3, z: -16, y: -8, rise: 8, rt: 2.6 }, { H: 14, v: "ftitan", kind: "normal", x: -4, z: -28, y: -15, rise: 15, rt: 3.8 }], fx: { embers: true, steam: true }, cam: { p: [0.8, 0.75, -1.4], p2: [2, 2.5, 6], l: [0, 0.65, 0], l2: [0, 7, -22], fov: 44 } }
+  ];
+  var TJ_P2 = [
+    { cap: "갈비뼈 위로 역대 아홉 거인 군단이 한꺼번에 덮친다 — 경질화 망치와 창, 석궁을 든 전퇴의 거인, 차력 거인, 턱 거인, 여성형 거인.", dur: 8, sky: "red", ground: 4864539, props: RIB, titans: [{ H: 15, v: "hammer", kind: "steel", x: -10, z: -14, ry: 0.4, act: "walk", move: [-6, -2] }, { H: 12, v: "cart", kind: "normal", x: 10, z: -16, ry: -0.5, act: "run", move: [5, -4] }, { H: 6, v: "jaw", kind: "normal", x: 2, z: -10, act: "run", move: [1, 2] }, { H: 14, v: "ftitan", kind: "normal", x: -2, z: -24, act: "walk", move: [-1, -12] }], fx: { embers: true, steam: true }, cam: { p: [2, 3, 16], p2: [1, 4, 12], l: [0, 7, -10], fov: 60 } },
+    { cap: "혀가 긴 거인이 아르민을 삼키고 갈비뼈 위로 달아난다!", dur: 7, sky: "red", ground: 4864539, props: RIB, cast: [{ k: "hero", x: 0, y: 0, z: -2, ry: 0, gone: 2 }], titans: [{ H: 10, v: "cart", kind: "normal", x: 0, z: -9, ry: 0, act: "run", ts: 1.4, move: [0, -2], mt: 2, lunge: 2.1 }], fx: { slash: [[2, 0, 3, -3]] }, cam: { p: [6, 3, 6], p2: [3, 4, 14], l: [0, 2, -4], l2: [0, 3, 6], fov: 54 } },
+    { cap: "피크(차력 거인): 아르민이 돌아올 때까지 몇 번이고 다시 변신해서 버텨내겠어!!", dur: 8, sky: "red", ground: 4864539, props: RIB, titans: [{ H: 9, v: "cart", kind: "normal", x: 2, z: 0, ry: 0.3, act: "run", ts: 1.2, move: [2, 10] }], fx: { bolt: [[0.6, 2, 0]], embers: true }, cam: { p: [10, 3, 14], p2: [8, 3, 20], l: [2, 3, 2], l2: [2, 3, 10], fov: 50 } },
+    { cap: "라이너(갑옷 거인): 내가 방패가 되어 에렌의 폭주를 막는다!!", dur: 8, sky: "red", ground: 4864539, props: RIB, titans: [{ H: 15, kind: "steel", v: "steel", x: 0, z: 0, ry: 0 }, { H: 15, v: "hammer", kind: "steel", x: 0, z: -10, ry: 0, lunge: 4 }], fx: { slash: [[4.5, 0, 8, -2]], embers: true }, cam: { p: [6, 2, 12], l: [0, 8, -4], fov: 52 } },
+    { cap: "애니(여성형 거인): 내가 길을 열 테니까 미카사는 아르민과 에렌에게 가!!", dur: 8, sky: "red", ground: 4864539, props: RIB, titans: [{ H: 14, v: "ftitan", kind: "normal", x: 0, z: 0, ry: Math.PI, act: "run", move: [0, -12] }, { H: 12, v: "cart", kind: "normal", x: 0, z: -20, ry: 0, fall: 4 }], cast: [{ k: "scout", x: 3, y: 6, z: 6, ry: Math.PI, air: true, scarf: true, move: [2, -16] }], fx: { embers: true }, cam: { p: [10, 5, 12], p2: [8, 6, 4], l: [0, 6, -4], l2: [0, 4, -16], fov: 56 } },
+    { cap: "미카사: 아르민을 돌려줘!! — 거인의 입을 갈라, 미카사가 아르민을 끌어낸다.", dur: 8, sky: "red", ground: 4864539, props: RIB, titans: [{ H: 10, v: "cart", kind: "normal", x: 0, z: -6, ry: 0, fall: 4 }], cast: [{ k: "scout", air: true, scarf: true, orbit: [0, 8, -6, 4, 3.6, 0], gone: 6 }, { k: "hero", x: 1.6, z: -1, ry: 2.6, at: 4.6, sit: true }], fx: { slash: [[3.2, 0, 8, -3], [3.9, 0, 7, -4]], embers: true }, cam: { p: [7, 3, 8], p2: [4, 1.6, 4], l: [0, 6, -5], l2: [1, 0.5, -1], fov: 54 } }
+  ];
+  var TJ_P3A = [
+    { cap: "절체절명의 순간 — 하늘에서 날개를 펼친 팔코의 비행형 턱 거인이 급강하해, 연합군을 낚아챈다!", dur: 9, sky: "red", ground: 4864539, props: RIB, titans: [{ H: 9, v: "jaw", kind: "normal", x: -20, y: 30, z: -30, ry: 0.6, wings: true, move: [2, 4], rise: -24, rt: 5 }], cast: [{ k: "scout", x: 0, z: 2, ry: Math.PI, scarf: true }, { k: "jean", x: 1.4, z: 3, ry: Math.PI }, { k: "connie", x: -1.4, z: 3, ry: Math.PI }], fx: { embers: true }, cam: { p: [6, 2, 12], p2: [4, 3, 10], l: [-10, 18, -16], l2: [0, 4, 2], fov: 58 } }
+  ];
+  var TJ_P3B = [
+    { cap: "좌표의 '길'. 아르민과 지크 앞에 — 베르톨트, 쿠사바, 크루거, 그리샤, 유미르. 역대 계승자들의 의지가 깨어난다.", dur: 10, sky: "paths", ground: 13284490, props: [["pillar", { z: -40 }]], cast: [{ k: "hero", x: -1, z: 1, ry: Math.PI }, { k: "zeke", x: 1, z: 1, ry: Math.PI }].concat(["bertolt", "kusaba", "kruger", "grisha", "ymir"].map((k, i) => ({ k, x: -4 + i * 2, z: -4, ry: 0, at: 1 + i * 0.6, ghost: k === "ymir" ? 16775360 : 0 }))), fx: { sparkle: [0, -4] }, cam: { p: [0, 1.4, 6], p2: [0, 1.2, 4], l: [0, 1, -3], fov: 50 } },
+    { cap: "지크: 오늘 참 날씨가 좋군... 좀 더 일찍 깨달았더라면 좋았을 텐데. 어이, 리바이!! 여기다!!", dur: 10, sky: "clear", ground: 13419697, props: RIB, cast: [{ k: "zeke", x: 0, z: 0, ry: Math.PI }], cam: { p: [0.6, 0.7, -1.8], p2: [1, 0.5, -3], l: [0, 0.7, 0], l2: [0, 2, 8], fov: 40 } },
+    { cap: "리바이: ...드디어 맹세를 지켰다, 에르빈. — 초고속 회전 베기가 지크의 목을 단숨에 베어 낸다. 땅울림이 멈춘다.", dur: 9, sky: "clear", ground: 13419697, props: RIB, cast: [{ k: "zeke", x: 0, z: 0, ry: Math.PI, gone: 3.2 }, { k: "levi", air: true, bandage: true, orbit: [0, 2, 0, 3, 5, 0], gone: 3.4 }, { k: "levi", x: 2, z: -2, ry: 0.6, at: 3.4, bandage: true }], fx: { slash: [[3.1, 0, 0.7, 0]], flash: [3.1], heat: [0, 0, 0, 2] }, cam: { p: [5, 2, 6], p2: [3.6, 1.1, 1.2], l: [0, 1, 0], l2: [2, 0.7, -2], fov: 50 } }
+  ];
+  var TJ_P4 = [
+    { cap: "역대 계승자들의 힘을 이어받은 아르민 — 황금빛 번개 기둥과 함께 초대형 거인으로 대폭발해, 시조의 거인 척추를 날려 버린다!", dur: 8, sky: "fire", ground: 4864539, props: RIB, titans: [{ H: 60, kind: "colossal", x: 0, z: -30, ry: 0, at: 2.2 }], fx: { bolt: [[2, 0, -30]], rocks: [[2.3, 0, 10, -30, 0, 20, 30, 60, 14275517]], heat: [0, 20, -30, 30] }, cam: { p: [10, 6, 50], l: [0, 30, -30], fov: 62 } },
+    { cap: "초대형 거인 아르민: 잘 가, 에렌!! 이제 그만 끝내자!! — 다시 거인이 된 에렌과 아르민의 마지막 주먹다짐.", dur: 9, sky: "fire", ground: 4864539, props: RIB, titans: [{ H: 60, kind: "colossal", x: 0, z: -16, ry: 0, lunge: 3.6 }, { H: 55, v: "erenc", kind: "normal", x: 0, z: 16, ry: Math.PI }], fx: { slash: [[4.4, 0, 45, 0]], flash: [4.4], shake: 0, heat: [0, 30, 0, 20] }, cam: { p: [60, 20, 0], p2: [56, 26, 4], l: [0, 34, 0], fov: 60 } }
+  ];
+  var TJ_P5 = [
+    { cap: "리바이가 허공에 뜬 바위 위를 미끄러져 내려간다 — 가스 부스터로 단숨에 가속.", dur: 6, sky: "fire", ground: 4864539, props: RIB, cast: [{ k: "levi", x: -14, y: 22, z: 10, ry: -2.2, air: true, bandage: true, move: [8, -6], mt: 6 }], fx: { rocks: [[0.1, -6, 26, 4, 0, 4, 0, 20, 9081720]], embers: true }, cam: { p: [6, 22, 16], p2: [12, 20, 4], l: [-14, 22, 10], l2: [8, 20, -6], fov: 56 } },
+    { cap: "가로막는 바위를 칼로 베어 부수고 — 리바이가 뇌창을 겨눈다!", dur: 5, sky: "fire", ground: 4864539, props: RIB, cast: [{ k: "levi", x: 0, y: 20, z: 0, ry: Math.PI, air: true, bandage: true, move: [0, -10], mt: 5 }], fx: { slash: [[1.6, 0, 21, -4]], rocks: [[1.6, 0, 21, -4, 0, 4, 10, 24, 9081720]], embers: true }, cam: { p: [2.6, 20.4, 4], p2: [2.6, 20.4, -6], l: [0, 20, 0], l2: [0, 20, -10], fov: 48 } }
+  ];
+  var SEQ3 = { done: {} };
+  function seq3For(ci) {
+    if (!STORY.on) return null;
+    const nm = (CH[ci] && CH[ci].name) || "";
+    if (nm.includes("시조의 등") && !SEQ3.done.p1) {
+      SEQ3.done.p1 = 1;
+      return scnList(TJ_P1);
+    }
+    if (nm.includes("전퇴의 창") && !SEQ3.done.p2) {
+      SEQ3.done.p2 = 1;
+      return scnList(TJ_P2);
+    }
+    if (nm.includes("날개 달린 턱") && !SEQ3.done.p3) {
+      SEQ3.done.p3 = 1;
+      return scnList(TJ_P3A);
+    }
+    return null;
   }
+  function post3For(ci) {
+    if (!STORY.on) return null;
+    const nm = (CH[ci] && CH[ci].name) || "";
+    if (nm.includes("짐승의 목덜미") && !SEQ3.done.z) {
+      SEQ3.done.z = 1;
+      return scnList(TJ_P3B);
+    }
+    if (nm.includes("기나긴 꿈") && !SEQ3.done.a) {
+      SEQ3.done.a = 1;
+      return scnList(TJ_P4);
+    }
+    return null;
+  }
+  function chBeat3(w) {
+    const nm = CH[chapter].name;
+    if (/전퇴의 창/.test(nm)) {
+      if (w === 2) bark("피크", "아르민이 돌아올 때까지 몇 번이고 다시 변신해서 버텨내겠어!!");
+      if (w === 3) bark("라이너", "내가 방패가 되어 에렌의 폭주를 막는다!!");
+    }
+  }
+  // 최종장: 앞니 파괴 — 리바이의 바위 돌파 컷신 → 뇌창 QTE
+  function finLeviRun() {
+    FIN.qte = true;
+    epiRun(scnList(TJ_P5), () => {
+      finBack();
+      libQTE((ok) => {
+        if (ok) return void finTeeth();
+        FIN.qte = false;
+        if (HEROKEY === "levi") notice("놓쳤다! 빨간 원(에렌의 입)에 뇌창(F)을 직접 꽂아라");
+        else finFly("levi", 2.2, () => FIN.ph === 3 && finTeeth());
+      }, "🎯 뇌창 발사!");
+    });
+  }
+
 
   // ---- 3부 최종장: 기나긴 꿈의 오두막 → 머플러 → 입안 → 유미르 해방 → 종막 (3년 뒤 장면은 엔딩 컷신) ----
   var FIN7 = [
     { cap: "기나긴 꿈 — 산속의 오두막. 맑은 아침 햇살 아래 장작을 패던 미카사가 고개를 들자, 에렌이 미소 지으며 걸어 나온다.", dur: 7, sky: "meadow", ground: 6923610, props: [["cabin", { x: 0, z: -6 }]], cast: [{ k: "scout", x: -3.5, z: -2.6, ry: 0.9, scarf: true }, { k: "eren", x: 1.2, z: -3.2, ry: Math.PI + 0.6, move: [-1.4, -1.6], mt: 6 }], cam: { p: [6, 2.4, 6], p2: [4, 1.8, 4], l: [-1, 1, -3] } },
     { cap: "에렌: 미카사... 우리가 모든 걸 버리고 도망쳐 온 지 벌써 4년이 지났네. 전쟁도, 거인도 없는 이곳에선 이제 아무도 우리를 쫓아오지 않아.", dur: 9, sky: "meadow", ground: 6923610, props: [["cabin", { x: 0, z: -6 }]], cast: [{ k: "scout", x: -2.6, z: -2.2, ry: 0.9, scarf: true }, { k: "eren", x: -1.4, z: -1.6, ry: -2.2 }], cam: { p: [0.4, 1.3, 1.4], l: [-1.6, 1, -1.8], fov: 40 } },
-    { cap: "에렌: (볼에 거인화 자국이 번지며 눈을 감으려 한다) 미안해, 미카사... 이제 눈을 뜨면... 내가 죽은 뒤에는, 그 머플러는 버리고 나를 잊어줘. 자유롭게... 오래오래 살아줘.", dur: 10, sky: "sunset", ground: 6923610, props: [["cabin", { x: 0, z: -6 }]], cast: [{ k: "scout", x: -2.4, z: -2, ry: 0.9, scarf: true }, { k: "eren", x: -1.7, z: -1.7, ry: -2.2 }], cam: { p: [-1, 1.2, 0.2], l: [-2.1, 1.1, -1.9], fov: 34 } },
+    { cap: "에렌: (볼에 거인화 자국이 번지며) 미안해, 미카사... 그 머플러는 버리고 자유롭게 살아줘.", dur: 10, sky: "sunset", ground: 6923610, props: [["cabin", { x: 0, z: -6 }]], cast: [{ k: "scout", x: -2.4, z: -2, ry: 0.9, scarf: true }, { k: "eren", x: -1.7, z: -1.7, ry: -2.2 }], cam: { p: [-1, 1.2, 0.2], l: [-2.1, 1.1, -1.9], fov: 34 } },
     { cap: "미카사의 결단 — 다시 붉은 증기와 불꽃의 하늘. 미카사가 붉은 머플러를 단단히 고쳐 매고, 칼날을 쥐고 급강하한다.", dur: 7, sky: "red", ground: 4864539, props: [["ribs"]], cast: [{ k: "scout", x: 0, z: 0, ry: Math.PI, y: 10, scarf: true, rise: -8 }], fx: { embers: true, steam: true }, wind: 3, cam: { p: [3, 8, 6], p2: [2, 3, 5], l: [0, 9, 0], l2: [0, 2, 0], fov: 52 } },
     { cap: "미카사: 미안해... 그건 못 해. (붉은 머플러를 꽉 쥐며 눈물을 닦아낸다) 다녀와, 에렌.", dur: 8, sky: "red", ground: 4864539, props: [["ribs"]], cast: [{ k: "scout", x: 0, z: 0, ry: Math.PI, y: 2, scarf: true }], fx: { embers: true }, wind: 3, cam: { p: [0.3, 3.1, -1.2], l: [0, 2.9, 0], fov: 36 } },
     { cap: "리바이의 뇌창이 부순 앞니 틈으로, 미카사가 시조 거인의 입안에 들어선다. 신경 다발에 이어진 채 눈을 감고 있던 에렌이, 조용히 눈을 떴다.", dur: 8, sky: "fire", ground: 6033468, props: [["mouth"]], cast: [{ k: "eren", x: 0, z: -3.4, ry: 0 }, { k: "scout", x: 0, z: 4, ry: Math.PI, scarf: true, move: [0, -1.6], mt: 6 }], cam: { p: [2.4, 1.8, 5], l: [0, 1, -3] } },
     { cap: "에렌: ...기다리고 있었어, 미카사.", dur: 6, sky: "fire", ground: 6033468, props: [["mouth"]], cast: [{ k: "eren", x: 0, z: -3.4, ry: 0 }, { k: "scout", x: 0, z: -1.6, ry: Math.PI, scarf: true }], cam: { p: [0.5, 1.1, -1.9], l: [0, 1, -3.4], fov: 34 } },
     { cap: "미카사: 이제... 편히 쉬어, 에렌. (에렌에게 조용히 입을 맞춘 뒤, 망설임 없이 검을 휘둘러 2,000년 거인의 속박을 끊어낸다.)", dur: 9, sky: "fire", ground: 6033468, props: [["mouth"]], cast: [{ k: "eren", x: 0, z: -3.4, ry: 0 }, { k: "scout", x: 0, z: -2.7, ry: Math.PI, scarf: true }], fx: { flash: [7.6] }, cam: { p: [2.2, 1.3, -2.4], l: [0, 1.1, -3], fov: 36 } },
     { cap: "바로 옆 공간에서, 오랫동안 고개를 숙이고 있던 시조 유미르 프리츠가 고개를 들었다. 처음으로, 따뜻하고 온화한 미소였다.", dur: 8, sky: "paths", ground: 13284490, props: [["pillar", { z: -40 }]], cast: [{ k: "ymir", x: 2.4, z: -1, ry: -0.9 }, { k: "scout", x: -0.6, z: 0, ry: 0.6, scarf: true }], fx: { sparkle: [2.4, -1] }, cam: { p: [0, 1.4, 6], l: [1, 1, -1] } },
-    { cap: "시조 유미르: (빛의 입자로 흩어지기 시작하며) ...사랑하면서도, 잘못된 속박을 끊어낼 수 있는 용기. 내가 2,000년 동안 기다려 온 답이 바로 너였구나, 미카사.", dur: 10, sky: "paths", ground: 13284490, props: [["pillar", { z: -40 }]], cast: [{ k: "ymir", x: 2.4, z: -1, ry: -0.9, ghost: 16775360 }, { k: "scout", x: -0.6, z: 0, ry: 0.6, scarf: true }], fx: { sparkle: [2.4, -1] }, cam: { p: [0.6, 1, 1.2], l: [2.4, 0.8, -1], fov: 38 } },
+    { cap: "시조 유미르: (미소 지으며 빛으로 사라진다) ...고마워, 미카사.", dur: 10, sky: "paths", ground: 13284490, props: [["pillar", { z: -40 }]], cast: [{ k: "ymir", x: 2.4, z: -1, ry: -0.9, ghost: 16775360 }, { k: "scout", x: -0.6, z: 0, ry: 0.6, scarf: true }], fx: { sparkle: [2.4, -1] }, cam: { p: [0.6, 1, 1.2], l: [2.4, 0.8, -1], fov: 38 } },
     { cap: "미카사: 당신이었군요... 계속 내 머릿속을 들여다보고 있던 건. 이제 당신도 고통스러운 꿈에서 깨어나 편히 쉬세요.", dur: 8, sky: "paths", ground: 13284490, props: [["pillar", { z: -40 }]], cast: [{ k: "scout", x: -0.6, z: 0, ry: 0.6, scarf: true }], fx: { sparkle: [2.4, -1] }, cam: { p: [1.4, 1.2, 1.6], l: [-0.6, 1.1, 0], fov: 38 } },
     { cap: "거인의 역사가 막을 내린다 — 하늘을 뒤덮던 시조의 거인과 방벽의 거인들이 하얀 증기와 함께 사라지고, 맑은 푸른 하늘이 열렸다.", dur: 9, sky: "clear", ground: 12630412, props: [["colossi", { n: 5, H: 24, z: -36 }]], fx: { steam: true }, cam: { p: [0, 3, 18], l: [0, 14, -36], fov: 56 } },
     { cap: "아르민: (무릎을 꿇고 오열하며) 에렌!! 고마워... 우리를 위해 이런 지옥을 짊어져 줘서... 절대 잊지 않을게!!", dur: 9, sky: "clear", ground: 12630412, cast: [{ k: "hero", x: 0, z: 0, ry: Math.PI, y: -0.45 }, { k: "levi", x: 2.4, z: 1, ry: Math.PI - 0.3 }], fx: { steam: true }, cam: { p: [0.4, 1.1, -2.6], l: [0, 0.7, 0], fov: 40 } },
@@ -37104,6 +37696,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   ];
 
   function storyStart(ci) {
+    if (STORY.on && !EPI.on) {
+      const L = seq3For(ci);
+      if (L) return void epiRun(L, () => storyStart(ci));
+    }
     if (STORY.on && PART === 3 && ci > 5 && HEROKEY === "hange") {
       HEROKEY = "levi";
       try {
@@ -37466,6 +38062,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     if (d) d();
   }
   function storyClear() {
+    if (STORY.on && !EPI.on) {
+      const L = post3For(chapter);
+      if (L) return void setTimeout(() => epiRun(L, storyClear), 600);
+    }
     if (!TALK.passed && hasNext()) {
       TALK.passed = true;
       return void talkStart(storyClear);

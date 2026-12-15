@@ -29195,7 +29195,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     zeke: { base: ["reiner", "eren"], s: 1.1 },
     pieck: { base: ["annie", "scout"], s: 0.9 },
     magath: { base: ["reiner", "eren"], s: 1.06 },
-    floch: { base: ["eren", "levi"], s: 1.02 }
+    floch: { base: ["eren", "levi"], s: 1.02 },
+    kusaba: { base: ["reiner", "eren"], s: 1.0 },
+    kruger: { base: ["levi", "eren"], s: 1.06 },
+    grisha: { base: ["eren", "reiner"], s: 1.04 }
   };
   var NPC_NAME = { jean: "장", connie: "코니", sasha: "사샤" };
   // 모델마다 머리카락·겉옷 재질 이름
@@ -35388,6 +35391,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       scnBox(1.6, 8, 14, c, x + 13, 3.1, z);
       return;
     }
+    if (k === "airship") { // 3부의 비행정(hl6Ship)을 쓴다
+      if (typeof hl6Ship === "function") S.ship = hl6Ship(a.x || 0, a.y || 30, a.z || 0);
+      return;
+    }
     if (k === "chapel") {
       // 레이스 가문 지하 예배당: 어두운 바닥과 빛나는 푸른 수정 기둥
       const cm = new MeshStandardMaterial({ color: 8306943, emissive: 2981034, emissiveIntensity: 0.9, roughness: 0.15, transparent: true, opacity: 0.85 });
@@ -35585,6 +35592,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       }
       if (t0.at) t.g.visible = false;
       if (t0.pitch) t.body.rotation.x = t0.pitch;
+      if (t0.wings) { // 팔코의 비행형 턱 거인: 등에 큰 날개
+        const wm = new MeshStandardMaterial({ color: 14403008, roughness: 0.9, side: DoubleSide });
+        for (const sx of [-1, 1]) {
+          const w = new Mesh(new PlaneGeometry(t.H * 1.1, t.H * 0.45), wm);
+          w.position.set(sx * t.H * 0.55, t.H * 0.72, -t.H * 0.05);
+          w.rotation.set(-0.2, 0, sx * 0.3);
+          t.g.add(w);
+          t.wing = (t.wing || []).concat(w);
+        }
+      }
       S.tit.push({ t, d: t0, x0: t.g.position.x, z0: t.g.position.z, y0: t.g.position.y });
     }
     if (sp.bird) {
@@ -35635,6 +35652,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       if (d.rise) Q.t.g.position.y = Q.y0 + Math.min(1, T / (d.rt || 4)) * d.rise;
       if (d.lunge && T > d.lunge) Q.t.g.position.z += dt * 22;
       if (d.at) Q.t.g.visible = T >= d.at;
+      if (Q.t.wing) Q.t.wing.forEach((w, i) => w.rotation.z = (i ? 1 : -1) * (0.3 + Math.sin(T * 5) * 0.35));
       if (d.halt && T >= d.halt && Q.t.cur !== "idle") setAct(Q.t, "idle", 1);
       if (d.fall && T > d.fall) {
         const f = Math.min(1, (T - d.fall) / 0.9);
@@ -35807,6 +35825,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         S.barrels.push({ m, b, t: 0, done: false });
       }
     }
+    if (S.ship && S.ship.props) for (const pr of S.ship.props) pr.rotation.x += dt * 20;
     for (const B of S.barrels) {
       if (B.done) continue;
       B.t += dt;
