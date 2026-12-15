@@ -27690,6 +27690,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     }
   }
   function buildCity(hole, withSupply) {
+    if (CH[chapter] && CH[chapter].forest && hole < 40) {
+      spinners.length = 0;
+      return void buildForest1();
+    }
     spinners.length = 0;
     addGround(cityGround);
     const cityM = MODELS.city && CH[chapter].cityModel && hole < 40 ? MODELS.city.scene : null, cext = cityM ? cityM.userData.ext : null;
@@ -29173,7 +29177,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   // MODELS.jean·MODELS.connie가 있으면 그 모델을 쓰고, 없으면 체격이 비슷한 모델에 각자의 머리색을 입혀 대신 세운다
   var NPC_LOOK = {
     jean: { base: ["reiner", "eren"], hair: 9071174, s: 1.03 }, // 장: 키가 크고 밝은 갈색 머리
-    connie: { base: ["levi", "eren"], hair: [4.6, 4.2, 3.9], s: 0.94 } // 코니: 작은 키, 짧게 깎은 회갈색 머리(바탕 머리색이 어두워 밝게 곱한다)
+    connie: { base: ["levi", "eren"], hair: [4.6, 4.2, 3.9], s: 0.94 }, // 코니: 작은 키, 짧게 깎은 회갈색 머리(바탕 머리색이 어두워 밝게 곱한다)
+    petra: { base: ["annie", "scout"], s: 0.97 },
+    oruo: { base: ["levi", "eren"], s: 1.0 },
+    erwin: { base: ["reiner", "eren"], s: 1.1 },
+    bertolt: { base: ["reiner", "eren"], s: 1.16 },
+    ymir104: { base: ["scout", "annie"], s: 1.04 },
+    krista: { base: ["annie", "sasha"], s: 0.86 },
+    recruit: { base: ["eren", "levi"], s: 1.0 }
   };
   var NPC_NAME = { jean: "장", connie: "코니", sasha: "사샤" };
   // 모델마다 머리카락·겉옷 재질 이름
@@ -31121,6 +31132,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
           spawnCity(ab ? "abnormal" : "normal", ab ? null : pick(w.pool));
         }
         for (const sp of w.special || []) spawnSpecial(sp);
+        if (STORY.on) chBeat(s1.wave);
         if (CH[chapter].lib) libWave(s1.wave);
         flareUp(w.special && w.special.length || w.ab > 0.35 ? 2105376 : 13382451);
         const spn = (w.special || []).map((x) => x === "cart" ? "차력 거인" : x === "jaw" ? "턱 거인" : x === "hammer" ? "전퇴의 거인" : x === "armor" ? "갑옷 거인" : x === "runner" ? "\uC9C8\uC8FC \uAC70\uC778" : "\uD22C\uCC99 \uAC70\uC778").join(" \xB7 ");
@@ -33358,6 +33370,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   CH[9].marley = 16;
   CH[10].marley = 22;
   CH[9].intro += " · 마레군 병사(소총)";
+  CH.forEach((c) => {
+    if (/제57회 벽외 조사/.test(c.name) && !c.forest) {
+      c.forest = true;
+      c.name += " · 거대 나무 숲";
+      c.desc = "여성형 거인을 뜯어먹으러 몰려드는 무지성 거인을 막아라";
+      c.intro = "맵: 높이 80m의 거대 나무 숲 — 나무줄기에 와이어를 걸어라 · " + c.intro;
+    }
+  });
   CH[10].intro += " · 마레군 병사(소총)";
   for (const i of [2, 7, 8, 9, 10]) CH[i].cityModel = true;
   var CHAR_LINES = {
@@ -34512,6 +34532,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     EPI.st = null;
     if (i >= EPI.list.length) {
       EPI.on = false;
+      flashT = 0;
+      cutFlash(0);
       removeEventListener("pointerdown", EPI.skip);
       removeEventListener("keydown", EPI.skip);
       $("msg").style.opacity = 0;
@@ -35294,7 +35316,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     meadow: [[0, "#2f6fc4"], [0.42, "#86c1f0"], [0.5, "#f3fbff"], [0.56, "#cde9c4"], [1, "#7fb07a"]],
     red: [[0, "#1a0503"], [0.4, "#5a140a"], [0.5, "#d65a2a"], [0.58, "#6a2410"], [1, "#1a0805"]],
     paths: [[0, "#03071a"], [0.38, "#0f2560"], [0.49, "#3d6cb8"], [0.54, "#c7d6ef"], [1, "#8d9fbd"]],
-    clear: [[0, "#2f6fd8"], [0.42, "#7fbcf2"], [0.5, "#eaf6ff"], [0.58, "#bfe0f7"], [1, "#8fc3e6"]]
+    clear: [[0, "#2f6fd8"], [0.42, "#7fbcf2"], [0.5, "#eaf6ff"], [0.58, "#bfe0f7"], [1, "#8fc3e6"]],
+    forest: [[0, "#24402a"], [0.42, "#5f8556"], [0.5, "#c6d9a8"], [0.57, "#4d6a40"], [1, "#22301c"]]
   };
   function scnBox(w, h, d, c, x, y, z, ry) {
     const m = epiAdd(new Mesh(new BoxGeometry(w, h, d), epiMat(c)), x, y, z);
@@ -35303,6 +35326,57 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   }
   function scnProp(p, S) {
     const [k, a = {}] = p;
+    if (k === "trees") {
+      for (const [x, z] of SCN_FOREST_T) {
+        const r = 2.6 + Math.abs(Math.sin(x * 7.1 + z)) * 1.6, h = 80;
+        epiAdd(new Mesh(new CylinderGeometry(r * 0.8, r * 1.25, h, 10), epiMat(5654330)), x, h / 2 - 0.9, z);
+        epiAdd(new Mesh(new CylinderGeometry(0.5, 0.9, r * 4, 6), epiMat(5654330)), x + r * 1.6, 22 + (x % 7), z).rotation.z = 1.1;
+        const lf = epiAdd(new Mesh(new SphereGeometry(r * 4.5, 9, 7), epiMat(3828785)), x, h, z);
+        lf.scale.y = 0.55;
+      }
+      return;
+    }
+    if (k === "wires") {
+      // 나무에서 거인 몸통으로 뻗는 구속 와이어
+      S.wires = { t: a.t || 0, list: [] };
+      const lm = new LineBasicMaterial({ color: 2302755 });
+      for (let i = 0; i < (a.n || 120); i++) {
+        const tr = SCN_FOREST_T[i % 10], ty = rand(3, 34);
+        const geo = new BufferGeometry().setFromPoints([new Vector3(tr[0], EPI_Y + ty, tr[1]), new Vector3(a.x + rand(-2.2, 2.2), EPI_Y + rand(2, 13), a.z + rand(-1.4, 1.4))]);
+        const l = new Line(geo, lm);
+        l.frustumCulled = false;
+        l.visible = !(a.t > 0);
+        scene.add(l);
+        EPI.objs.push(l);
+        S.wires.list.push(l);
+      }
+      return;
+    }
+    if (k === "castle") {
+      const x = a.x || 0, z = a.z || 0, c = 7105644;
+      epiAdd(new Mesh(new CylinderGeometry(4.6, 5.2, 20, 14), epiMat(c)), x, 9.1, z);
+      for (let i = 0; i < 10; i++) {
+        const an = i / 10 * Math.PI * 2;
+        scnBox(1.1, 1.2, 1.1, c, x + Math.cos(an) * 4.4, 19.7, z + Math.sin(an) * 4.4);
+      }
+      scnBox(26, 8, 1.6, c, x, 3.1, z - 7);
+      scnBox(1.6, 8, 14, c, x - 13, 3.1, z);
+      scnBox(1.6, 8, 14, c, x + 13, 3.1, z);
+      return;
+    }
+    if (k === "moon") {
+      epiAdd(new Mesh(new SphereGeometry(4, 20, 14), new MeshBasicMaterial({ color: 14036538, fog: false })), a.x || 0, a.y || 30, a.z || -50);
+      return;
+    }
+    if (k === "walltop") {
+      // 50m 성벽 위: 발밑은 벽 윗면, 아래로 멀리 땅이 보인다
+      scnBox(12, 50, 240, 9406577, 0, -25.9, 0);
+      for (const sx of [-1, 1]) scnBox(0.5, 1, 240, 8421504, sx * 5.8, -0.4, 0);
+      const g = epiAdd(new Mesh(new PlaneGeometry(400, 400), epiMat(7898727, true)), 0, -50.9, 0);
+      g.rotation.x = -Math.PI / 2;
+      for (let i = 0; i < 18; i++) scnBox(rand(5, 9), rand(5, 10), rand(5, 9), [14204824, 13018237][i % 2], (i % 2 ? 1 : -1) * rand(18, 70), -50.9 + 3, rand(-80, 40));
+      return;
+    }
     if (k === "wall") {
       const z = a.z || -30, h = a.h || 24, c = a.c || 9406577, gw = a.gate ? a.gate : 0;
       if (gw) {
@@ -35391,9 +35465,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     }
   }
   function scnSetup(sp) {
-    const S = { sp, cast: [], tit: [], extra: [] };
+    const S = { sp, cast: [], tit: [], extra: [], bolts: [], flying: [] };
     epiSky(SCN_SKY[sp.sky || "day"], null);
-    epiAdd(new Mesh(new PlaneGeometry(240, 240), epiMat(sp.ground || 9077889, true)), 0, -0.9, 0).rotation.x = -Math.PI / 2;
+    if (!sp.noGround) epiAdd(new Mesh(new PlaneGeometry(240, 240), epiMat(sp.ground || 9077889, true)), 0, -0.9, 0).rotation.x = -Math.PI / 2;
     for (const p of sp.props || []) scnProp(p, S);
     for (const c of sp.cast || []) {
       const key = c.k === "hero" || MODELS[c.k] || NPC_LOOK[c.k] ? c.k : "hero";
@@ -35417,6 +35491,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         o.add(tail);
         o.scarfTail = tail;
       }
+      if (c.air) o.xp = POSE_AIR;
+      if (c.sit) {
+        o.xp = XP_SIT1;
+        o.position.y -= 0.55;
+      }
+      if (c.at || c.gone) o.visible = !c.at;
       if (c.ghost) o.traverse((m) => m.isMesh && (m.material = new MeshBasicMaterial({ color: c.ghost, transparent: true, opacity: 0.5, depthWrite: false, fog: false })));
       S.cast.push({ o, c, x0: o.position.x, z0: o.position.z, y0: o.position.y });
     }
@@ -35428,6 +35508,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         t.acts.idle.stop();
         t.acts[t0.act].play();
       }
+      if (t0.at) t.g.visible = false;
       S.tit.push({ t, d: t0, x0: t.g.position.x, z0: t.g.position.z, y0: t.g.position.y });
     }
     if (sp.bird) {
@@ -35455,7 +35536,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       }
       if (c.bob) C.o.position.y = C.y0 + Math.abs(Math.sin(T * 9)) * 0.12;
       if (c.fall && T > c.fall) C.o.rotation.x = Math.min(1.45, (T - c.fall) * 2);
-      if (c.rise) C.o.position.y = C.y0 + Math.min(1, T / 3) * c.rise;
+      if (c.rise && !c.riseAt) C.o.position.y = C.y0 + Math.min(1, T / 3) * c.rise;
+      if (c.at || c.gone) C.o.visible = T >= (c.at || 0) && !(c.gone && T >= c.gone);
+      if (c.riseAt && c.rise && T >= c.riseAt) C.o.position.y = C.y0 + Math.min(1, (T - c.riseAt) / (c.rt || 3)) * c.rise;
+      if (c.orbit) {
+        const o2 = c.orbit, an = o2[5] + T * o2[4], px = o2[0] + Math.cos(an) * o2[3], pz = o2[2] + Math.sin(an) * o2[3];
+        C.o.position.set(px, EPI_Y + o2[1] + Math.sin(T * 2.6) * 4, pz);
+        C.o.rotation.set(0, Math.atan2(Math.sin(an), -Math.cos(an)) + (o2[4] > 0 ? 0 : Math.PI), 0);
+        C.o.rotateZ(T * 9);
+      }
+      if (c.air && c.move && C.o.visible && Math.random() < dt * 20) puff(tmpV.copy(C.o.position).add(tmpS.set(0, -0.3, 1.2)), 0.6, 0.6, 0.4, 16777215, 0.55, 0.3);
       if (C.o.scarfTail) C.o.scarfTail.rotation.x = 0.4 + Math.sin(T * 6) * 0.25 * (sp.wind || 1);
     }
     for (const Q of S.tit) {
@@ -35468,6 +35558,36 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       }
       if (d.rise) Q.t.g.position.y = Q.y0 + Math.min(1, T / (d.rt || 4)) * d.rise;
       if (d.lunge && T > d.lunge) Q.t.g.position.z += dt * 22;
+      if (d.at) Q.t.g.visible = T >= d.at;
+      if (d.halt && T >= d.halt && Q.t.cur !== "idle") setAct(Q.t, "idle", 1);
+      if (d.fall && T > d.fall) {
+        const f = Math.min(1, (T - d.fall) / 0.9);
+        Q.t.body.rotation.x = f * f * 1.45;
+        if (f >= 1 && !Q.fell) {
+          Q.fell = true;
+          shake = Math.max(shake, 0.9);
+          sfx("fall", 0.8);
+          for (let i = 0; i < 12; i++) puff(tmpV.set(Q.t.g.position.x + rand(-4, 4), EPI_Y, Q.t.g.position.z + rand(0, Q.t.H)), rand(3, 5), 1.6, 3, 12166020, 0.6, 1);
+        }
+      }
+      if (d.sink && T > d.sink) {
+        Q.t.g.position.y = Q.y0 - Math.min(Q.t.H * 0.5, (T - d.sink) * 1.1);
+        Q.t.body.rotation.x = Math.min(0.5, (T - d.sink) * 0.08);
+      }
+      if (d.drop && T > d.drop && !Q.landed) {
+        Q.vy = (Q.vy || 0) - 30 * dt;
+        Q.t.g.position.y += Q.vy * dt;
+        Q.t.body.rotation.z = Math.min(0.6, (T - d.drop) * 0.25);
+        if (Q.t.g.position.y < EPI_Y - 50.9) {
+          Q.t.g.position.y = EPI_Y - 50.9;
+          Q.landed = true;
+          flashT = Math.max(flashT, 1);
+          shake = Math.max(shake, 2.4);
+          sfx("boomkill", 1);
+          sfx("boom", 1);
+          for (let i = 0; i < 40; i++) puff(tmpV.set(Q.t.g.position.x + rand(-30, 30), EPI_Y - 50 + rand(0, 30), Q.t.g.position.z + rand(-30, 30)), rand(10, 18), 3, 8, i % 3 ? 16777215 : 16756800, 0.8, 6);
+        }
+      }
     }
     if (S.colossi) for (const t of S.colossi) {
       t.mixer.update(dt);
@@ -35496,10 +35616,168 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     if (fx.embers && Math.random() < dt * 25) puff(tmpV.set(rand(-14, 14), EPI_Y + rand(0, 4), rand(-20, 6)), 0.25, 0.2, 2.5, 16746558, 0.9, 2);
     if (fx.steam && Math.random() < dt * 20) puff(tmpV.set(rand(-25, 25), EPI_Y + rand(0, 6), rand(-40, -20)), rand(3, 6), 2, 3, 16777215, 0.6, 2.5);
     if (fx.sparkle && Math.random() < dt * 30) puff(tmpV.set((fx.sparkle[0] || 0) + rand(-0.8, 0.8), EPI_Y + rand(0.2, 2), (fx.sparkle[1] || 0) + rand(-0.8, 0.8)), 0.12, 0.08, 1.2, 16775360, 1, 1.4);
+    if (S.wires) for (let i = 0; i < S.wires.list.length; i++) S.wires.list[i].visible = T >= S.wires.t + i * 0.004;
     const c = sp.cam || {}, p = scnLerp(c.p || [0, 2, 10], c.p2, e), l = scnLerp(c.l || [0, 1, 0], c.l2, e);
     camera.position.set(p[0], EPI_Y + p[1], p[2]);
     camera.fov = c.fov || 50;
     tmpV2.set(l[0], EPI_Y + l[1], l[2]);
+    scnFxUpdate(T, dt, S, fx);
+  }
+  // ---- 1부 스토리 컷신 추가: 거대 나무 숲 포획전 · 유미르의 변신 · 라이너·베르톨트의 고백 · 월 마리아 탈환(에르빈 돌격·아르민 계승) ----
+  var XP_SIT1 = { LeftUpLeg: QE(-82, 0, -10), RightUpLeg: QE(-82, 0, 10), LeftLeg: QE(88, 0, 0), RightLeg: QE(88, 0, 0), Spine: QE(10, 0, 0), Head: QE(6, 0, 0) };
+  var SCN_FOREST_T = [[-14, -2], [14, -4], [-12, -24], [13, -26], [-16, -46], [15, -48], [-13, -66], [12, -70], [-26, 10], [27, 6], [-30, -34], [30, -38], [-9, 18], [10, 22], [-36, -12], [36, -16], [-24, -60], [24, -82], [0, -92], [-40, 30]];
+  var FOREST1 = [
+    { cap: "제57회 벽외 조사 — 거대 나무 숲. 높이 80m의 나무 사이로 리바이 반이 질주한다. 그 뒤를 여성형 거인이 쫓는다.", dur: 7, sky: "forest", ground: 4147756, props: [["trees"]], cast: [{ k: "levi", x: -1.6, y: 8, z: 6, ry: 0, air: true, move: [-1.6, -34] }, { k: "eren", x: 1.2, y: 7.4, z: 8, ry: 0, air: true, move: [1.2, -32] }, { k: "petra", x: -3.6, y: 9, z: 10, ry: 0, air: true, move: [-3.6, -30] }, { k: "oruo", x: 3.4, y: 8.6, z: 11, ry: 0, air: true, move: [3.4, -29] }], titans: [{ H: 14, v: "ftitan", kind: "normal", x: 0, z: 36, ry: Math.PI, act: "run", ts: 1.4, move: [0, -8] }], cam: { p: [7, 6, -40], p2: [6, 6.5, -52], l: [0, 8, -10], l2: [0, 8, -26], fov: 58 } },
+    { cap: "리바이: 뒤돌아보지 마라! 네 판단을 믿어! 지금 녀석을 거대 나무 숲 한가운데 함정으로 유인한다!", dur: 8, sky: "forest", ground: 4147756, props: [["trees"]], cast: [{ k: "levi", x: -1.2, y: 9, z: 0, ry: 0, air: true, move: [-1.2, -14], mt: 8 }, { k: "eren", x: 1.4, y: 8.6, z: 2.2, ry: 0, air: true, move: [1.4, -11.8], mt: 8 }], titans: [{ H: 14, v: "ftitan", kind: "normal", x: 0, z: 24, ry: Math.PI, act: "run", ts: 1.2, move: [0, 10], mt: 8 }], cam: { p: [-0.2, 9.5, -4.2], p2: [-0.2, 9.5, -18.2], l: [-1.2, 9.1, 0], l2: [-1.2, 9.1, -14], fov: 46 } },
+    { cap: "에르빈 단장의 신호탄. 숲 사방에서 수백 발의 구속 와이어가 일제히 발사되어, 여성형 거인을 나무 사이에 꽁꽁 묶어 버린다!", dur: 8, sky: "forest", ground: 4147756, props: [["trees"], ["wires", { x: 0, z: -12, t: 1.6, n: 170 }]], cast: [{ k: "erwin", x: 9, y: 18, z: -2, ry: -2.2 }], titans: [{ H: 14, v: "ftitan", kind: "normal", x: 0, z: -12, ry: 0.2 }], fx: { flare: [[0.6, 9, -2, 3070014]], flash: [1.6], shake: 0 }, cam: { p: [16, 5, 14], p2: [12, 7, 10], l: [0, 9, -12], fov: 54 } },
+    { cap: "여성형 거인이 절규하듯 포효한다 — 숲 전체가 흔들린다.", dur: 6, sky: "forest", ground: 4147756, props: [["trees"], ["wires", { x: 0, z: -12, t: 0, n: 170 }]], titans: [{ H: 14, v: "ftitan", kind: "normal", x: 0, z: -14, ry: 0.3 }], fx: { roar: [0.8] }, cam: { p: [2.5, 1.2, -2], p2: [2, 1.6, -4], l: [0, 12, -14], fov: 52 } },
+    { cap: "에르빈: 전 대원, 녀석을 뜯어먹으러 몰려드는 무지성 거인들을 저지하라! 저 녀석의 정체는... 인간이다!", dur: 10, sky: "forest", ground: 4147756, props: [["trees"], ["wires", { x: 0, z: -12, t: 0, n: 170 }]], cast: [{ k: "erwin", x: 9, y: 18, z: -2, ry: -2.2 }, { k: "levi", x: 7.6, y: 18, z: -0.4, ry: -2.4 }], titans: [{ H: 14, v: "ftitan", kind: "normal", x: 0, z: -14, ry: 0.3 }, { H: 9, kind: "normal", x: -30, z: -40, ry: 0.7, act: "run", move: [-5, -18] }, { H: 11, kind: "normal", x: 28, z: -44, ry: -0.6, act: "run", move: [5, -19] }, { H: 8, kind: "abnormal", x: -6, z: -60, ry: 0.1, act: "run", move: [-1.5, -20] }, { H: 12, kind: "normal", x: 32, z: 6, ry: -2.3, act: "walk", move: [4.5, -9] }], cam: { p: [11, 19.2, 1.5], l: [0, 6, -14], fov: 50 } },
+    { cap: "무지성 거인들이 여성형 거인의 몸을 뜯어먹고 — 뜨거운 증기 속에서, 그림자 하나가 숲 밖으로 빠져나간다.", dur: 8, sky: "forest", ground: 4147756, props: [["trees"]], titans: [{ H: 14, v: "ftitan", kind: "normal", x: 0, z: -14, ry: 0.3, sink: 0.5 }, { H: 9, kind: "normal", x: -4, z: -16, ry: 1.2 }, { H: 11, kind: "normal", x: 4, z: -17, ry: -1.3 }, { H: 8, kind: "abnormal", x: -1.5, z: -19, ry: 0.2 }, { H: 12, kind: "normal", x: 3, z: -10, ry: -2.6 }], cast: [{ k: "annie", x: 2, y: 4, z: -15, ry: -0.6, air: true, move: [30, -40], mt: 3, at: 4.6 }], fx: { heat: [0, 6, -14, 7] }, cam: { p: [-14, 7, 12], p2: [-10, 9, 6], l: [0, 6, -14], fov: 54 } }
+  ];
+  var UTGARD1 = [
+    { cap: "우트가르드 성. 붉은 달 아래, 입체기동장치가 없는 104기 신병들이 낡은 탑 꼭대기로 몰렸다.", dur: 7, sky: "night", ground: 3355443, props: [["castle", { x: 0, z: -6 }], ["moon", { x: -20, y: 38, z: -50 }]], cast: [{ k: "connie", x: -1.8, y: 19.6, z: -5, ry: Math.PI }, { k: "krista", x: -0.5, y: 19.6, z: -4.2, ry: Math.PI }, { k: "ymir104", x: 0.8, y: 19.6, z: -4.2, ry: Math.PI }, { k: "reiner", x: 2, y: 19.6, z: -5.4, ry: Math.PI }, { k: "bertolt", x: -0.6, y: 19.6, z: -7.4, ry: Math.PI }], titans: [{ H: 9, kind: "normal", x: -6, z: 0, ry: Math.PI - 0.3, act: "walk", ts: 0.4 }, { H: 11, kind: "normal", x: 5, z: 1, ry: Math.PI + 0.4, act: "walk", ts: 0.4 }, { H: 7, kind: "abnormal", x: 1, z: 3, ry: Math.PI }], cam: { p: [11, 25, 12], p2: [9, 23, 10], l: [0, 18.5, -5], fov: 50 } },
+    { cap: "유미르: 크리스타, 절대 죽지 마!! 내가 반드시 녀석들을 막아낼 테니까!!", dur: 8, sky: "night", ground: 3355443, props: [["castle", { x: 0, z: -6 }], ["moon", { x: -20, y: 38, z: -50 }]], cast: [{ k: "krista", x: -0.4, y: 19.6, z: -4.4, ry: Math.PI }, { k: "ymir104", x: 0.9, y: 19.6, z: -2.4, ry: Math.PI, rise: -20.5, rt: 1.6, riseAt: 4.4, gone: 6 }], titans: [{ H: 5, v: "jaw", kind: "normal", x: 1, z: 0, ry: Math.PI, at: 6, rise: 0 }, { H: 9, kind: "normal", x: -6, z: 2, ry: Math.PI - 0.3 }, { H: 11, kind: "normal", x: 6, z: 3, ry: Math.PI + 0.4 }], fx: { bolt: [[6, 1, 1]] }, cam: { p: [5, 23, 3], p2: [9, 13, 15], l: [0.4, 20, -3.6], l2: [1, 5, 0], fov: 50 } },
+    { cap: "턱 거인이 된 유미르가 탑을 기어오르는 거인 떼 한가운데로 뛰어든다.", dur: 8, sky: "night", ground: 3355443, props: [["castle", { x: 0, z: -6 }], ["moon", { x: -20, y: 38, z: -50 }]], titans: [{ H: 5, v: "jaw", kind: "normal", x: -3, z: 4, ry: 1.6, act: "run", ts: 1.3, move: [6, 5] }, { H: 9, kind: "normal", x: 3, z: 5, ry: -1.5, fall: 3.2 }, { H: 11, kind: "normal", x: 7, z: 2, ry: -2, fall: 6 }, { H: 8, kind: "abnormal", x: -6, z: 8, ry: 2.4 }], fx: { slash: [[3, 3, 8, 5], [5.8, 7, 9, 2]] }, cam: { p: [-4, 3, 22], p2: [2, 4, 20], l: [2, 4, 4], fov: 50 } }
+  ];
+  var REVEAL1 = [
+    { cap: "월 로제 성벽 위. 라이너와 베르톨트가 에렌 앞에 선다.", dur: 6, sky: "day", noGround: true, props: [["walltop"]], cast: [{ k: "eren", x: 0, z: 2, ry: 0 }, { k: "reiner", x: -0.7, z: -2.2, ry: Math.PI }, { k: "bertolt", x: 0.9, z: -2.6, ry: Math.PI }, { k: "scout", x: -1.6, z: 5, ry: 0.3, scarf: true }], cam: { p: [6, 1.4, 4], p2: [5, 1.2, 1], l: [0, 0.9, -0.4], fov: 46 } },
+    { cap: "라이너: 5년 전, 우리가 성벽을 부수고 인류에 대한 공격을 시작했다. 내가 갑옷 거인이고, 옆에 있는 베르톨트가 초대형 거인이야.", dur: 11, sky: "day", noGround: true, props: [["walltop"]], cast: [{ k: "eren", x: 0, z: 2, ry: 0 }, { k: "reiner", x: -0.7, z: -2.2, ry: Math.PI }, { k: "bertolt", x: 0.9, z: -2.6, ry: Math.PI }], cam: { p: [0.2, 1.05, 0.9], p2: [0.1, 1.0, 0.4], l: [-0.6, 0.95, -2.2], fov: 38 } },
+    { cap: "에렌: 이 배신자 놈들!! 용서 못 해!! — 분노와 배신감 속에서, 황금빛 번개가 벽 위를 가른다.", dur: 8, sky: "storm", noGround: true, props: [["walltop"]], cast: [{ k: "eren", x: 0, z: 2, ry: 0, gone: 3.1 }, { k: "reiner", x: -0.7, z: -2.2, ry: Math.PI, gone: 3.1 }], titans: [{ H: 15, kind: "normal", v: "ally", x: 0, z: 3, ry: Math.PI, at: 3.1 }, { H: 15, kind: "steel", v: "steel", x: -1, z: -6, ry: 0, at: 3.3 }], fx: { bolt: [[3, 0, 2], [3.2, -0.7, -2.2]] }, cam: { p: [0.6, 1.1, 4.2], p2: [10, 9, 26], l: [0, 1, 1.4], l2: [0, 9, -1], fov: 44 } },
+    { cap: "성벽 위에서 반신만 변신한 초대형 거인이 그대로 벽 아래로 떨어진다 — 거대한 열풍과 섬광이 일대를 덮친다.", dur: 8, sky: "storm", noGround: true, props: [["walltop"]], titans: [{ H: 60, kind: "colossal", x: -28, z: -8, y: -30, ry: Math.PI / 2, drop: 1.4 }], fx: { heat: [-28, 10, -8, 12] }, cam: { p: [-80, -14, 50], p2: [-76, -18, 44], l: [-26, -22, -8], fov: 58 } }
+  ];
+  var SHIGA1 = [
+    { cap: "월 마리아 탈환 작전. 시간시나 구 외벽 밖에서, 짐승 거인이 바위를 부숴 산탄처럼 던진다!", dur: 7, sky: "day", ground: 9077889, titans: [{ H: 17, kind: "thrower", v: "beast", x: 0, z: -14, ry: 0 }], fx: { rocks: [[2.2, 2, 15, -10, 0, 8, 70, 40], [5, -2, 15, -10, 0, 8, 70, 40]], shake: 0 }, cam: { p: [6, 1.2, 10], l: [0, 12, -14], fov: 52 } },
+    { cap: "바위 파편이 지붕을 뚫고 쏟아진다. 조사병단이 전멸할 위기다.", dur: 7, sky: "day", ground: 9077889, props: [["houses", { n: 16, z0: -20, z1: 14 }]], cast: [{ k: "recruit", x: -1, z: 2, ry: 0.3 }, { k: "recruit", x: 1.2, z: 3, ry: -0.2 }, { k: "recruit", x: 2.6, z: 1, ry: 0.5 }], fx: { rocks: [[0.6, 0, 40, -60, 0, 0, 62, 60], [2.6, 6, 40, -60, 0, 0, 60, 60], [4.6, -6, 40, -60, 0, 0, 62, 60]] }, cam: { p: [0, 2, 12], l: [0, 6, -10], fov: 58 } },
+    { cap: "에르빈: 병사들이여, 분노하라! 병사들이여, 외쳐라! 병사들이여, 싸워라!! 심장을 바쳐라!!", dur: 11, sky: "day", ground: 9077889, props: [["houses", { n: 10, x0: 16, x1: 30, z0: -40, z1: 20 }]], cast: [{ k: "erwin", x: 0, z: 4, ry: 0, move: [0, -22], mt: 11 }].concat([-3, -1.5, 1.5, 3, -2.2, 0, 2.2].map((x, i) => ({ k: "recruit", x, z: 6.5 + (i > 3 ? 2 : 0), ry: 0, move: [x, -19.5 + (i > 3 ? 2 : 0)], mt: 11 }))), fx: { flare: [[1, 0, 4, 16733525]] }, cam: { p: [1.5, 1.3, -2], p2: [1.5, 1.3, -24], l: [0, 1.2, 4], l2: [0, 1.2, -18], fov: 50 } },
+    { cap: "리바이: (연막 속에서 기습 돌진하며 짐승 거인을 순식간에 난도질한다) 너는 내가 썰어버린다고... 맹세했거든!!", dur: 9, sky: "day", ground: 9077889, cast: [{ k: "levi", air: true, orbit: [0, 10, -8, 6.5, 3.2, 0], at: 1.6 }], titans: [{ H: 17, kind: "thrower", v: "beast", x: 0, z: -8, ry: 0, fall: 6.4 }], fx: { smoke: [[0.2, 0, -2, 1]], slash: [[2.2, -1.6, 11, -7], [2.9, 1.8, 13, -8], [3.6, 0, 15, -9], [4.3, -2, 6, -7], [5, 2, 7, -8], [5.7, 0, 15.5, -8.6]] }, cam: { p: [8, 4, 10], p2: [9, 6, 14], l: [0, 10, -8], l2: [0, 3, 0], fov: 56 } }
+  ];
+  var ARMIN1 = [
+    { cap: "초대형 거인의 초고열 증기. 아르민은 와이어로 몸을 묶은 채 끝까지 버텼다 — 에렌에게 승리의 틈을 만들기 위해.", dur: 8, sky: "fire", ground: 6033468, titans: [{ H: 60, kind: "colossal", x: 0, z: -18, ry: 0 }], cast: [{ k: "hero", x: 0, z: 2, ry: Math.PI, sit: true }], fx: { heat: [0, 2, -4, 5] }, cam: { p: [1.4, 0.7, 4.8], p2: [1.2, 0.9, 5.4], l: [0, 1.4, -2], fov: 58 } },
+    { cap: "에렌: 아르민은... 나처럼 증오만 품은 녀석이 아니야! 바다를 보러 가자고 말해준 건... 언제나 아르민이었단 말이야!!", dur: 11, sky: "sunset", ground: 7034436, props: [["rubble", { n: 10, r: 6 }]], cast: [{ k: "hero", x: 0, z: 0, ry: 1.57, fall: 0 }, { k: "eren", x: -1.1, z: -0.6, ry: -2.2 }, { k: "levi", x: 1.4, z: -0.9, ry: 2.4 }], cam: { p: [-2.4, 1.1, 1.6], p2: [-2.2, 1.0, 1.2], l: [-0.8, 0.9, -0.5], fov: 40 } },
+    { cap: "거인화 주사. 무지성 거인이 된 아르민이 베르톨트를 집어삼키고 — 초대형 거인의 힘을 이어받는다.", dur: 8, sky: "sunset", ground: 7034436, titans: [{ H: 13, kind: "normal", v: "skinny", x: 0, z: -6, ry: 0 }], cast: [{ k: "bertolt", x: 0, y: 9.4, z: -4.6, ry: Math.PI, gone: 4.4 }], fx: { bolt: [[4.3, 0, -5]], heat: [0, 8, -6, 4] }, cam: { p: [5, 6, 8], p2: [8, 9, 14], l: [0, 9.5, -5], fov: 50 } },
+    { cap: "증기가 걷히자, 사람으로 돌아온 아르민이 천천히 눈을 떴다.", dur: 6, sky: "sunset", ground: 7034436, cast: [{ k: "hero", x: 0, z: 0, ry: Math.PI, sit: true }, { k: "eren", x: -1, z: 1.2, ry: 2.4 }], fx: { heat: [0, 0.5, 0, 3] }, cam: { p: [0.6, 0.6, 2.2], l: [0, 0.4, 0], fov: 40 } }
+  ];
+  function scnFxUpdate(T, dt, S, fx) {
+    const at = (t) => T >= t && T - dt < t;
+    for (const b of fx.bolt || []) if (at(b[0])) {
+      const m = epiAdd(new Mesh(new CylinderGeometry(0.5, 1.4, 60, 8, 1, true), new MeshBasicMaterial({ color: 16765514, transparent: true, opacity: 1, blending: AdditiveBlending, depthWrite: false, fog: false })), b[1], 30, b[2]);
+      S.bolts.push({ m, t: 0 });
+      flashT = Math.max(flashT, 0.6);
+      shake = Math.max(shake, 1.4);
+      sfx("crit", 1);
+      sfx("boom", 0.8);
+      for (let i = 0; i < 14; i++) puff(tmpV.set(b[1] + rand(-2, 2), EPI_Y + rand(0, 6), b[2] + rand(-2, 2)), rand(2, 4), 1.4, 3, i % 2 ? 16777215 : 16769162, 0.8, 3);
+    }
+    for (let i = S.bolts.length - 1; i >= 0; i--) {
+      const b = S.bolts[i];
+      b.t += dt;
+      b.m.material.opacity = Math.max(0, 1 - b.t / 0.7) * (0.6 + Math.random() * 0.4);
+      b.m.scale.x = b.m.scale.z = 1 + Math.random() * 0.6;
+      if (b.t > 0.7) b.m.visible = false;
+    }
+    for (const r of fx.rocks || []) if (at(r[0])) {
+      if (!S.rg) S.rg = [new DodecahedronGeometry(0.35), new DodecahedronGeometry(0.7), new DodecahedronGeometry(1.2)];
+      const mat = epiMat(9081720);
+      for (let i = 0; i < r[7]; i++) {
+        const m = epiAdd(new Mesh(S.rg[i % 3], mat), r[1] + rand(-1.5, 1.5), r[2] + rand(-1, 1), r[3] + rand(-1, 1));
+        m.castShadow = true;
+        S.flying.push({ m, v: new Vector3(r[4] + rand(-14, 14), r[5] + rand(-4, 10), r[6] * rand(0.75, 1.1)), w: new Vector3(rand(-6, 6), rand(-6, 6), rand(-6, 6)), h: [0.35, 0.7, 1.2][i % 3] });
+      }
+      sfx("boom", 0.7);
+      shake = Math.max(shake, 0.8);
+    }
+    for (const f of S.flying) {
+      if (f.v.lengthSq() === 0) continue;
+      f.v.y -= 25 * dt;
+      f.m.position.addScaledVector(f.v, dt);
+      f.m.rotation.x += f.w.x * dt;
+      f.m.rotation.y += f.w.y * dt;
+      if (f.m.position.y < EPI_Y - 0.9 + f.h) {
+        f.m.position.y = EPI_Y - 0.9 + f.h;
+        f.v.set(0, 0, 0);
+        puff(tmpV.copy(f.m.position), rand(1.2, 2.4), 1.2, 2, 11112602, 0.6, 1);
+        if (Math.random() < 0.3) sfx("thud", 0.4);
+      }
+    }
+    for (const s of fx.smoke || []) if (T >= s[0] && T < s[0] + (s[3] || 1.6) && Math.random() < dt * 40) puff(tmpV.set(s[1] + rand(-5, 5), EPI_Y + rand(0, 9), s[2] + rand(-5, 5)), rand(4, 8), 1.6, 3, 9408399, 0.7, 1.5);
+    for (const f of fx.flare || []) if (T >= f[0] && T < f[0] + 1.4) puff(tmpV.set(f[1], EPI_Y + 2 + (T - f[0]) * 30, f[2]), 1.2, 2.2, 0.3, f[3], 0.95, 0.2);
+    for (const r of fx.roar || []) {
+      if (at(r)) sfx("roar", 1);
+      if (T >= r && T < r + 1.6) shake = Math.max(shake, 1.8);
+    }
+    for (const s of fx.slash || []) if (at(s[0])) {
+      flashT = Math.max(flashT, 0.15);
+      sfx("cut", 1);
+      for (let i = 0; i < 10; i++) puff(tmpV.set(s[1], EPI_Y + s[2], s[3]), rand(0.6, 1.2), 0.5, 4, i % 3 ? 16777215 : 11538450, 0.9, 1);
+    }
+    if (fx.heat && Math.random() < dt * 24) {
+      const h = fx.heat;
+      puff(tmpV.set(h[0] + rand(-h[3], h[3]), EPI_Y + h[1] + rand(-2, 4), h[2] + rand(-h[3], h[3])), rand(3, 6), 2.2, 3, Math.random() < 0.7 ? 16777215 : 16752190, 0.55, 4);
+    }
+    // 입자·섬광·흔들림: 컷신 중에는 게임 루프가 돌지 않아 여기서 직접 처리한다
+    updateParts(dt);
+    flashT = Math.max(0, flashT - dt);
+    cutFlash(Math.min(1, flashT * 2.2));
+    if (shake > 0.01) {
+      shake = Math.max(0, shake - dt * 1.5);
+      camera.position.x += rand(-1, 1) * shake * 0.25;
+      camera.position.y += rand(-1, 1) * shake * 0.25;
+    }
+  }
+  // 이야기 중 전투 연출: 웨이브가 시작될 때 대사·흔들림
+  function chBeat(w) {
+    const nm = CH[chapter].name;
+    if (/제57회/.test(nm)) {
+      if (w === 1) bark("에르빈", "전 대원, 녀석을 뜯어먹으러 몰려드는 무지성 거인들을 저지하라!");
+      if (w === 2) {
+        shake = Math.max(shake, 1.4);
+        sfx("roar", 1);
+        msg("여성형 거인의 포효! 무지성 거인들이 숲으로 몰려든다", 3, "#ff9a5a");
+      }
+    }
+    if (/우트가르드/.test(nm) && w === 2) {
+      bark("유미르", "크리스타, 절대 죽지 마!! 내가 반드시 녀석들을 막아낼 테니까!!");
+      flashT = Math.max(flashT, 0.3);
+      sfx("crit", 0.8);
+      msg("유미르가 턱 거인으로 변신해 탑을 지킨다!", 3, "#ffd27a");
+    }
+    if (/시간시나 구 탈환전/.test(nm)) {
+      if (w === 2) bark("에르빈", "병사들이여, 분노하라! 병사들이여, 외쳐라! 병사들이여, 싸워라!! 심장을 바쳐라!!");
+      if (w === 3) bark("리바이", "너는 내가 썰어버린다고... 맹세했거든!!");
+    }
+  }
+  // 1부 4장 거대 나무 숲 맵: 높이 70~100m의 나무 사이를 와이어로 난다
+  var forestGround1 = mkGroundTex("#55663a", 70, 110), barkMat1 = new MeshStandardMaterial({ color: 5654330, roughness: 1 }), leafMat1 = new MeshStandardMaterial({ color: 3828785, roughness: 1 });
+  function buildForest1() {
+    addGround(forestGround1);
+    for (let i = 0; i < 70; i++) {
+      const x = rand(-175, 175), z = rand(-175, 175);
+      if (Math.hypot(x, z) < 24 || cyls.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 14)) continue;
+      const r = rand(3.5, 6), h = rand(70, 100);
+      const tr = new Mesh(new CylinderGeometry(r * 0.8, r * 1.2, h, 9), barkMat1);
+      tr.position.set(x, h / 2, z);
+      tr.castShadow = tr.receiveShadow = true;
+      world.add(tr);
+      targets.push(tr);
+      cyls.push({ x, z, r, h });
+      const lf = new Mesh(new SphereGeometry(r * 4.2, 9, 7), leafMat1);
+      lf.scale.y = 0.55;
+      lf.position.set(x, h + r, z);
+      lf.castShadow = true;
+      world.add(lf);
+      targets.push(lf);
+      for (let k = 0; k < 2; k++) {
+        const br = new Mesh(new CylinderGeometry(0.6, 1, r * 4, 6), barkMat1), a = rand(0, 6.28), y = rand(h * 0.45, h * 0.85);
+        br.position.set(x + Math.sin(a) * r * 2, y, z + Math.cos(a) * r * 2);
+        br.rotation.set(Math.cos(a) * 1.2, 0, -Math.sin(a) * 1.2);
+        world.add(br);
+        targets.push(br);
+      }
+    }
+    bounds = { x0: -185, x1: 185, z0: -185, z1: 185 };
+    addSupply(0, 0, 6);
+    addSupply(-100, 90, 14);
+    addSupply(100, -90, 14);
   }
   function scnList(specs) {
     return specs.map((sp) => ({ cap: sp.cap, dur: sp.dur || 8, setup: () => scnSetup(sp), update: scnUpdate }));
@@ -35566,6 +35844,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     if (nm.includes("훈련병단") && !SEQ1.done.t) {
       SEQ1.done.t = 1;
       L = L.concat(TRAIN_A);
+    }
+    if (nm.includes("제57회") && !SEQ1.done.f) {
+      SEQ1.done.f = 1;
+      L = L.concat(FOREST1);
+    }
+    if (nm.includes("우트가르드") && !SEQ1.done.g) {
+      SEQ1.done.g = 1;
+      L = L.concat(UTGARD1);
+    }
+    if (nm.includes("거인들의 충돌") && !SEQ1.done.r) {
+      SEQ1.done.r = 1;
+      L = L.concat(REVEAL1);
+    }
+    if (nm.includes("시간시나 구 탈환전") && !SEQ1.done.s) {
+      SEQ1.done.s = 1;
+      L = L.concat(SHIGA1);
     }
     if (nm.includes("트로스트") && !SEQ1.done.u) {
       SEQ1.done.u = 1;
@@ -35920,6 +36214,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     if (d) d();
   }
   function storyClear() {
+    if (STORY.on && /시간시나 구 탈환전/.test(CH[chapter].name) && !SEQ1.done.armin) {
+      SEQ1.done.armin = 1;
+      return void setTimeout(() => epiRun(scnList(ARMIN1), storyClear), 600);
+    }
     if (!TALK.passed && chapter < CH.length - 1) {
       TALK.passed = true;
       return void talkStart(storyClear);
