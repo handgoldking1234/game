@@ -28207,9 +28207,27 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         const len = hh * 1.5;
         deco(t.head, new CylinderGeometry(r * 1.08, r * 1.3, len, 14, 1, true, Math.PI * 0.5, Math.PI), hm, V(c.x, c.y - len / 2 + 0.01, c.z)).scale.z *= 1.12;
       }
+      if (!ud.tex && !ud.hair && (kind === "normal" || ab)) {
+        // 무지성 거인마다 다른 머리 모양: 0 대머리 · 1 짧은 머리 · 2 짧은 머리+뒷머리 · 3 정수리 숱
+        const st = pick([0, 1, 1, 2, 2, 3]), hm2 = new MeshStandardMaterial({ color: pick([2366234, 3747880, 5913114, 8875847, 11117942, 1315860]), roughness: 1, side: DoubleSide });
+        if (st) {
+          const m = deco(t.head, new SphereGeometry(r * rand(1.03, 1.1), 16, 9, 0, Math.PI * 2, 0, Math.PI * (st === 3 ? 0.3 : rand(0.44, 0.56))), hm2, c);
+          m.scale.set(rand(0.95, 1.08), rand(0.95, 1.15), rand(1.05, 1.18));
+        }
+        if (st === 2) {
+          const len = hh * rand(0.8, 1.6);
+          deco(t.head, new CylinderGeometry(r * 1.06, r * rand(1.1, 1.35), len, 14, 1, true, Math.PI * 0.5, Math.PI), hm2, V(c.x, c.y - len / 2 + 0.01, c.z)).scale.z *= 1.1;
+        }
+      }
     }
     if (kind === "ally" && !ud.tex) deco(B("Neck"), new TorusGeometry(0.085, 0.028, 8, 16), new MeshStandardMaterial({ color: 3108816 }), wp("Neck").add(V(0, 0.035, 0))).rotateX(Math.PI / 2);
     t.headScale = ab ? rand(1.6, 2.1) : kind === "runner" ? 1.5 : kind === "colossal" ? 1.1 : kind === "normal" ? rand(1.5, 2.05) : 1.05;
+    if (kind === "normal" || ab) {
+      t.widthK = rand(0.86, 1.18); // 어깨 너비
+      t.depthK = rand(0.88, 1.14); // 몸 두께
+      skin.color.multiply(new Color().setHSL(rand(0.02, 0.085), rand(0.15, 0.5), rand(0.74, 0.97))); // 피부 톤
+      if (ab) t.abp = pick(["crawl", "spread", "leap"]); // 기행종 행동: 네 발로 기기 · 양팔 벌리고 질주 · 점프 돌진
+    }
     t.armScale = kind === "thrower" ? 1.5 : ab ? rand(1.1, 1.4) : rand(0.85, 1.3);
     t.style = Math.random() < 0.4 ? 0 : Math.random() < 0.55 ? 1 : 2;
     t.wobA = rand(0.7, 1.5);
@@ -28257,10 +28275,37 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     return t;
   }
   function shapeTitan(t) {
+    if (t.widthK) t.body.scale.set(t.widthK, 1, t.depthK);
+    if (t.spreadW > 0.02) {
+      // 기행종: 양팔을 옆으로 크게 벌린 채 달린다
+      tmpF.set(Math.sin(t.yaw), 0, Math.cos(t.yaw));
+      for (let i = 0; i < 2; i++) {
+        const A = t.arms[i];
+        A.sh.getWorldPosition(tmpS);
+        t.arms[1 - i].sh.getWorldPosition(tmpAim2);
+        tmpAim2.subVectors(tmpS, tmpAim2).setY(0).normalize();
+        tmpAim2.multiplyScalar(10 * t.s).addScaledVector(tmpF, 3 * t.s).add(tmpS);
+        tmpAim2.y += 2.5 * t.s;
+        aimBone(A.sh, A.el, tmpAim2, t.spreadW);
+      }
+    }
     if (t.tex) return;
     t.head.scale.setScalar(t.headScale);
     t.arms[0].sh.scale.setScalar(t.armScale);
     t.arms[1].sh.scale.setScalar(t.armScale);
+  }
+  // 웃는 거인(1부 1장): m_smile 모델을 쓰고, 없으면 마른 체형의 15m 거인으로 대신한다
+  function makeDina() {
+    const t = makeTitan(15, "normal", MODELS.g.smile ? "smile" : "skinny");
+    t.bname = "웃는 거인";
+    t.dina = true;
+    if (!MODELS.g.smile) {
+      t.widthK = 0.8;
+      t.depthK = 0.82;
+      t.headScale = 1.35;
+    }
+    t.nhpMax = t.nhp = 320;
+    return t;
   }
   function setAct(t, name, ts) {
     if (t.cur !== name) {
@@ -28463,6 +28508,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     if (t.dead) {
       t.deathT += dt;
       const D = t.deathT;
+      if (g.position.y > 0) g.position.y = Math.max(0, g.position.y - dt * 40);
       t.mixer.update(dt * 0.15);
       shapeTitan(t);
       t.kneel = lerp2(t.kneel, 1, dt * 4);
@@ -28690,11 +28736,48 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       g.position.x += Math.sin(t.yaw) * t.v * dt;
       g.position.z += Math.cos(t.yaw) * t.v * dt;
       moving = t.v > t.speed * 0.12;
+      if (t.abp) {
+        if (t.abp === "leap") {
+          t.leapCd = (t.leapCd === void 0 ? rand(2, 4) : t.leapCd) - dt;
+          if (t.leapT === void 0 && t.leapCd <= 0 && t.grabT < 0 && d > 12 && d < 48) {
+            t.leapT = 0;
+            t.leapDx = dx / d;
+            t.leapDz = dz / d;
+            t.leapL = Math.min(d + 4, 40);
+            sfx("roar", clamp2(1.2 - d / 80, 0.3, 1));
+            if (d < 45) msg("기행종이 뛰어올라 덮쳐 온다!", 1.2, "#ff9a6a");
+          }
+          if (t.leapT !== void 0) {
+            const D2 = 1.15, k0 = Math.min(1, t.leapT / D2);
+            t.leapT += dt;
+            const k1 = Math.min(1, t.leapT / D2), step = (k1 - k0) * t.leapL;
+            g.position.x += t.leapDx * step;
+            g.position.z += t.leapDz * step;
+            g.position.y = Math.sin(Math.PI * k1) * t.H * 0.42;
+            t.body.rotation.x = -0.35 + 0.6 * k1;
+            if (k1 >= 1) {
+              g.position.y = 0;
+              t.leapT = void 0;
+              t.leapCd = rand(5, 8);
+              const v2 = dvol(t);
+              shake = Math.max(shake, v2 * 0.9);
+              sfx("fall", v2);
+              for (let i = 0; i < 14; i++) {
+                const a2 = i / 14 * 6.283;
+                puff(tmpV.set(g.position.x + Math.cos(a2) * t.H * 0.3, 0.6, g.position.z + Math.sin(a2) * t.H * 0.3), 4 * s2, 1.6, 4 * s2, 12166020, 0.6, 1.2);
+              }
+              if (Math.hypot(P.pos.x - g.position.x, P.pos.z - g.position.z) < t.H * 0.38 && P.pos.y < t.H * 0.7) hurtPlayer(DIFF.easy ? 18 : DIFF.hard ? 32 : 24, g.position, "기행종에게 깔렸다!");
+            }
+          }
+        }
+        const sw = t.abp !== "crawl" && moving && (t.abp === "spread" || t.leapT !== void 0) ? 1 : 0;
+        t.spreadW = lerp2(t.spreadW || 0, sw, Math.min(1, dt * 5));
+      }
     }
     if (t.mode === "march") t.v = moving ? t.speed : 0;
     const ts = run ? t.v / (k * 3.3) : t.v / (k * 1.35);
     setAct(t, moving ? run ? "run" : "walk" : "idle", moving ? Math.max(0.25, ts) : 1);
-    t.body.rotation.x = lerp2(t.body.rotation.x, run && moving ? t.quad ? 0 : t.kind === "runner" ? 0.55 : 0.22 : 0, dt * 3);
+    if (t.leapT === void 0) t.body.rotation.x = lerp2(t.body.rotation.x, run && moving ? t.quad ? 0 : t.abp === "crawl" ? 1.2 : t.kind === "runner" ? 0.55 : 0.22 : 0, dt * 3);
     if (t.mode !== "march" && t.grabT < 0) {
       tmpF.set(Math.sin(t.yaw), 0, Math.cos(t.yaw));
       t.head.getWorldPosition(tmpS);
@@ -30617,7 +30700,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       P.pos.set(0, 6 + HH, 0);
       P.yaw = Math.PI;
       P.pitch = -0.05;
-      s1 = { waves: C.waves, wave: 0, active: false, breakT: 2.5, k0: kills, total: C.waves.reduce((a, w) => a + w.n + (w.special ? w.special.length : 0), 0) };
+      tune12(C);
+      s1 = { kinds: C._t12 ? [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0].sort(() => Math.random() - 0.5) : null, waves: C.waves, wave: 0, active: false, breakT: 2.5, k0: kills, total: C.waves.reduce((a, w) => a + w.n + (w.special ? w.special.length : 0), 0) };
     } else if (n === 2) {
       buildCity(78, false);
       FOE_NAME = C.foe === "armor" ? (HEROKEY === "reiner" ? "여성형 거인" : "갑옷 거인") : HEROKEY === "annie" ? "진격의 거인" : "여성형 거인";
@@ -30686,9 +30770,21 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     msg(C.name + " \u2014 " + C.desc, 4, "#ffe0a8");
     sfx("horn");
   }
+  // 스토리 전투 챕터의 무지성 거인(특수 거인 제외)을 웨이브마다 나눠 모두 12체로 맞춘다
+  function tune12(C) {
+    if (C._t12 || C.train || C.escape || !C.waves || !C.waves.length || chapter === FALL) return;
+    const tot = C.waves.reduce((a, w) => a + w.n, 0) || 1;
+    let left = 12;
+    C.waves.forEach((w, i) => {
+      const n = i === C.waves.length - 1 ? left : Math.max(1, Math.round(12 * w.n / tot));
+      w.n = Math.max(0, Math.min(n, left));
+      left -= w.n;
+    });
+    C._t12 = true;
+  }
   function spawnCity(kind, vname) {
     const a = rand(0, Math.PI * 2), r = rand(70, 130), ab = kind === "abnormal";
-    const H = kind === "runner" ? rand(7, 9) : kind === "thrower" ? rand(15, 17) : ab ? rand(8, 11) : rand(10, 16);
+    const H = kind === "runner" ? rand(7, 9) : kind === "thrower" ? rand(15, 17) : ab ? rand(8, 11) : vname === "smile" ? 15 : rand(5, 12);
     const t = addTitan(makeTitan(H, kind, vname), Math.sin(a) * r, Math.cos(a) * r, a + Math.PI);
     t.speed = (kind === "runner" ? 12 : ab ? rand(8, 10) : rand(2.8, 3.8)) * Math.sqrt(t.s);
     t.rushCd = rand(4, 10) * CH[chapter].rush;
@@ -30703,6 +30799,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       t.rushCd *= 0.85;
     }
     if (kind === "normal" && chapter > FALL) t.nhpMax = t.nhp = 180;
+    if (t.abp === "crawl") t.speed *= 1.15;
+    if (vname === "smile") t.bname = "웃는 거인";
     return t;
   }
   var MISSIONS = {
@@ -30940,7 +31038,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
         const w = W[s1.wave++];
         s1.active = true;
         for (let i = 0; i < w.n; i++) {
-          const ab = Math.random() < (w.ab || 0);
+          const ab = s1.kinds ? s1.kinds.pop() === 1 : Math.random() < (w.ab || 0);
           spawnCity(ab ? "abnormal" : "normal", ab ? null : pick(w.pool));
         }
         for (const sp of w.special || []) spawnSpecial(sp);
@@ -33743,7 +33841,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     CUT.balls.push({ m, t: 0, size });
   }
   function cutUpdate(rdt) {
-    const dt = Math.min(rdt, 0.05), T = CUT.T += dt, col = CUT.col, arm = CUT.arm, T2 = 3.6, T3 = 8.2, T4 = 11.8, T5 = 15.6, TE = 25;
+    const dt = Math.min(rdt, 0.05), T = CUT.T += dt, col = CUT.col, arm = CUT.arm, T2 = 3.6, T3 = 8.2, T4 = 11.8, T5 = 16.8, TE = 26.2;
     time += dt;
     CUT.fov = 52;
     col.mixer.update(dt * 0.25);
@@ -33814,21 +33912,26 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       cutLook.set(WT_X, 33, -171);
     } else if (T < T5) {
       // 4) 뚫린 성문으로 무지성 거인들이 들어온다
-      cutCaption(5, "뚫린 성문으로 거인들이 밀려 들어온다…");
+      cutCaption(5, "뚫린 성문으로 웃는 거인과 무지성 거인들이 밀려 들어온다…");
       if (!CUT.walkers.length) {
-        for (let i = 0; i < 4; i++) {
-          const t = addTitan(makeTitan(rand(7, 12), "normal"), -7.5 + i * 5, -178 - i * 7, 0);
-          t.cutZ = -128 + i * 5;
+        const dn = addTitan(makeDina(), 2, -178, 0);
+        dn.cutZ = -138;
+        dn.cutV = 7;
+        CUT.walkers.push(dn);
+        for (let i = 0; i < 6; i++) {
+          const t = addTitan(makeTitan(rand(5, 12), "normal"), -8 + (i % 3) * 7 + rand(-1, 1), -173 - i * 4, rand(-0.2, 0.2));
+          t.cutZ = -136 + (i % 3) * 4 - Math.floor(i / 3) * 6;
           CUT.walkers.push(t);
         }
+        sfx("roar", 0.6);
       }
-      const k = (T - T4) / (T5 - T4);
-      camera.position.set(-30 + k * 8, 26 - k * 8, -112 - k * 6);
-      cutLook.set(0, 9, -160 + k * 14);
+      const k = (T - T4) / (T5 - T4); // 성문 틈 앞 낮은 자리에서, 걸어 나오는 거인들을 올려다본다
+      camera.position.set(-24 + k * 6, 6 + k * 2, -118 - k * 4);
+      cutLook.set(0, 9 + k * 2, -160 + k * 14);
       for (const t of CUT.walkers) {
         setAct(t, "walk", 1);
         t.mixer.update(dt);
-        if (t.g.position.z < t.cutZ) t.g.position.z += dt * 9;
+        if (t.g.position.z < t.cutZ) t.g.position.z += dt * (t.cutV || 9);
         t.wob += dt * 5.5 * t.wobS;
         t.body.rotation.z = Math.sin(t.wob) * 0.17 * t.wobA;
         shapeTitan(t);
