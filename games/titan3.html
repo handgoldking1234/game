@@ -29153,6 +29153,76 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     animeLook(model, 1);
     return hero2;
   }
+  // ---- 104기 동기 장 · 코니 (사샤는 m_sasha) ----
+  // MODELS.jean·MODELS.connie가 있으면 그 모델을 쓰고, 없으면 체격이 비슷한 모델에 각자의 머리색을 입혀 대신 세운다
+  var NPC_LOOK = {
+    jean: { base: ["reiner", "eren"], hair: 9071174, s: 1.03 }, // 장: 키가 크고 밝은 갈색 머리
+    connie: { base: ["levi", "eren"], hair: [4.6, 4.2, 3.9], s: 0.94 } // 코니: 작은 키, 짧게 깎은 회갈색 머리(바탕 머리색이 어두워 밝게 곱한다)
+  };
+  var NPC_NAME = { jean: "장", connie: "코니", sasha: "사샤" };
+  // 모델마다 머리카락·겉옷 재질 이름
+  var MAT_HAIR = { reiner: "reiner3", levi: "levi3", eren: "eren3" }, MAT_COAT = { reiner: "reiner0", levi: "levi0", eren: "eren0", sasha: "sasha0", scout: "mikasa0", hero: "armin1", hange: "hange0" };
+  function soldierTint(o, name, color) {
+    if (!name) return;
+    o.traverse((m) => {
+      if (!m.isMesh) return;
+      const one = (mt) => mt && mt.name === name ? Object.assign(mt.clone(), { name }) : mt;
+      if (Array.isArray(m.material)) m.material = m.material.map(one);
+      else m.material = one(m.material);
+      for (const mt of [].concat(m.material)) if (mt && mt.name === name) Array.isArray(color) ? mt.color.setRGB(...color) : mt.color.setHex(color);
+    });
+  }
+  // ap: 대인 입체기동장치 전투복(검은 전투복 + 허리 양쪽의 권총형 장치)
+  function makeNpc(key, ap) {
+    const L = NPC_LOOK[key];
+    let o, base = key;
+    if (!L || MODELS[key]) o = makeSoldier(key === "hero" ? null : key);
+    else {
+      base = L.base.find((k) => MODELS[k]) || "hero";
+      o = makeSoldier(base === "hero" ? null : base);
+      soldierTint(o, MAT_HAIR[base], L.hair);
+      o.scale.setScalar(L.s);
+    }
+    if (ap) {
+      soldierTint(o, MAT_COAT[base], 2238764);
+      const gm = new MeshStandardMaterial({ color: 1974050, metalness: 0.6, roughness: 0.45 });
+      for (const sx of [-1, 1]) {
+        const g = new Mesh(new BoxGeometry(0.09, 0.2, 0.34), gm);
+        g.position.set(sx * 0.27, -0.05, 0.02);
+        o.add(g);
+      }
+    }
+    o.key = key;
+    return o;
+  }
+  // 이름 붙은 NPC를 동료 병사로 합류시킨다
+  function addNpcScout(key, ap) {
+    const name = NPC_NAME[key] || CHARS[key];
+    if (key === HEROKEY || scouts.some((s) => s.name === name) || scouts.length >= 8) return null;
+    addScout(name, makeNpc(key, ap));
+    return scouts[scouts.length - 1];
+  }
+  // 1부 레벨리오 강습: 리바이·한지 분대에 대인 전투복 차림의 장·코니·사샤
+  // 3부 그 언덕의 나무(갈비뼈 위 결전): 미카사·라이너·장·코니가 최전선 돌파 대열
+  function squad104(C) {
+    if (/레벨리오/.test(C.name) && PART === 1) {
+      addScoutKey("levi");
+      addScoutKey("hange");
+      for (const k of ["jean", "connie", "sasha"]) {
+        const ex = scouts.find((s) => s.name === NPC_NAME[k]);
+        if (ex) soldierTint(ex, MAT_COAT[k] || MAT_COAT[NPC_LOOK[k] ? NPC_LOOK[k].base.find((b) => MODELS[b]) : k], 2238764);
+        else addNpcScout(k, true);
+      }
+    }
+    if (C.fin) {
+      addScoutKey("scout");
+      addScoutKey("reiner");
+      addNpcScout("jean");
+      addNpcScout("connie");
+      const front = ["미카사", "라이너", "장", "코니"];
+      scouts.sort((a, b) => (front.indexOf(a.name) + 1 || 99) - (front.indexOf(b.name) + 1 || 99));
+    }
+  }
   var ray = new Raycaster();
   var WN = 18, WIRE = { kick: 0 };
   var hook = { state: "off", tipPos: new Vector3(), obj: null, titan: null, local: new Vector3(), len: 0, missDir: new Vector3(), missT: 0, lines: [], tip: null };
@@ -31704,6 +31774,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     RANK.k0 = kills;
     RANK.note = "";
     for (let i = 0; i < (C.scouts || 0); i++) addScout(NAMES[i]);
+    squad104(C);
     setTouchLabels();
     bgmPlay(ci);
     msg(C.name + " \u2014 " + C.desc, 4, "#ffe0a8");
@@ -32865,7 +32936,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     if (stage !== 2 && !CH[chapter].hangeLast) setTimeout(() => running && !ended && notice(FLEE.on ? "도망쳐라! 하늘색 빛기둥이 피난선이다" : IS_TOUCH ? "'기술' 버튼: 말 · 강화 · 무기 바꾸기 · 아이템" : "N 말 · U 강화 · J 쏘기 · K 무기 바꾸기" + (WEAPON[HEROKEY] ? ` (${WEAPON[HEROKEY].name})` : "")), 12e3);
     reAnim("epi").innerHTML = `<small>EPISODE ${chapter + 1} · ${[854, 854, 854, 854, 854, 854, 854, 854, 854, 857][chapter] || ""}년</small><b>${canon(CH[chapter].name).replace(/^CHAPTER \d+ · /, "")}</b>`;
     $("roster").innerHTML = scouts.map((s, i) => {
-      const k = SCOUT_KEYS[i % SCOUT_KEYS.length];
+      const k = s.key || SCOUT_KEYS[i % SCOUT_KEYS.length];
       return `<div>${PORTRAIT[k] ? `<img src="${PORTRAIT[k]}" alt="">` : ""}<span>${canon(s.name || "")}</span></div>`;
     }).join("");
   }
@@ -33456,8 +33527,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   }
   var scouts = [];
   var SCOUT_KEYS = ["scout", "levi"];
-  function addScout(name) {
-    const s2 = makeSoldier(SCOUT_KEYS[scouts.length % SCOUT_KEYS.length]);
+  function addScout(name, pre) {
+    const k0 = SCOUT_KEYS[scouts.length % SCOUT_KEYS.length], s2 = pre || makeSoldier(k0);
+    if (!pre) s2.key = k0;
     s2.name = name;
     s2.pos = new Vector3(rand(-25, 25), 30, stage === 3 ? WALL_Z + rand(5, 30) : rand(-25, 25));
     s2.vel = new Vector3();
@@ -33612,7 +33684,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
       return;
     }
     scouts.forEach((s, i) => {
-      const key = SCOUT_KEYS[i % SCOUT_KEYS.length];
+      const key = s.key || SCOUT_KEYS[i % SCOUT_KEYS.length];
       if (!SHIFT_FORM[key] || s.titan || CH[chapter].train) return;
       if (s.shiftCd === void 0) s.shiftCd = rand(28, 55);
       if (s.biteT > 0) {
@@ -34332,7 +34404,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     }
     box.innerHTML = [["heal", "회복약", 1], ["fire", "화염병", 2], ["kit", "보급통", 3]].map((v) => `<button data-item="${v[0]}" class="${ITEM[v[0]] ? "" : "no"}">${v[2]} ${v[1]} <b>×${ITEM[v[0]]}</b></button>`).join("");
     $("roster").innerHTML = scouts.map((s, i) => {
-      const k = SCOUT_KEYS[i % SCOUT_KEYS.length], h = s.hits || 0;
+      const k = s.key || SCOUT_KEYS[i % SCOUT_KEYS.length], h = s.hits || 0;
       return `<div>${PORTRAIT[k] ? `<img src="${PORTRAIT[k]}" alt="">` : ""}<span>${canon(s.name || "")}</span><em>${h >= 9 ? "S" : h >= 5 ? "A" : h >= 2 ? "B" : "C"}</em>${s.gift <= 0 ? '<span style="color:#8dff9a">보급 가능</span>' : ""}</div>`;
     }).join("");
   }
@@ -35797,8 +35869,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   }
   var SKY_DAY = [[0, "#2d5fb8"], [0.42, "#7fb6ee"], [0.52, "#dff1ff"], [0.6, "#bfe0f7"], [1, "#8fc3e6"]], SKY_EVE = [[0, "#1d2f66"], [0.3, "#3f5fa8"], [0.47, "#f0a868"], [0.54, "#ffe0a8"], [0.6, "#f6b877"], [1, "#b9793f"]];
   function epiSoldier(key, x, z, ry, xp) {
-    const o = makeSoldier(key === "hero" ? null : key);
+    const o = NPC_LOOK[key] || EPI.ap ? makeNpc(key, EPI.ap) : makeSoldier(key === "hero" ? null : key);
     epiAdd(o, x, 0, z);
+    EPI.ap = false;
     o.rotation.y = ry;
     o.xp = xp || null;
     EPI.sold.push(o);
@@ -36620,7 +36693,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
   function sortieStart(done) {
     if (stage !== 1 || !scouts.length || ended) return void (done && done());
     INTRO.on = false;
-    Object.assign(SORTIE, { on: true, T: 0, done, yaw: P.yaw, mates: scouts.slice(0, 2), said: false });
+    Object.assign(SORTIE, { on: true, T: 0, done, yaw: P.yaw, mates: scouts.slice(0, CH[chapter].fin ? 4 : 2), said: false });
     SORTIE.p0.copy(P.pos);
     SORTIE.hid = [];
     world.traverse((m) => {
@@ -36649,8 +36722,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     soF.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     soR.set(Math.cos(yaw), 0, -Math.sin(yaw));
     SORTIE.mates.forEach((s, i) => {
-      const sd = i ? 1 : -1;
-      s.pos.copy(p0).addScaledVector(soR, sd * 1.15).addScaledVector(soF, -1);
+      const sd = i % 2 ? 1 : -1, row = i >> 1;
+      s.pos.copy(p0).addScaledVector(soR, sd * (1.15 + row * 0.95)).addScaledVector(soF, -1 - row * 1.4);
       s.vel.set(0, 0, 0);
       s.position.copy(s.pos);
       s.rotation.set(0, yaw - sd * 0.12, 0);
@@ -36901,7 +36974,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malg
     epiAdd(new Mesh(new PlaneGeometry(240, 240), epiMat(sp.ground || 9077889, true)), 0, -0.9, 0).rotation.x = -Math.PI / 2;
     for (const p of sp.props || []) scnProp(p, S);
     for (const c of sp.cast || []) {
-      const key = c.k === "hero" || MODELS[c.k] ? c.k : "hero";
+      const key = c.k === "hero" || MODELS[c.k] || NPC_LOOK[c.k] ? c.k : "hero";
+      EPI.ap = !!c.ap;
       const o = epiSoldier(key, c.x || 0, c.z || 0, c.ry || 0, null);
       if (c.s) o.scale.setScalar(c.s);
       if (c.y) o.position.y += c.y;
