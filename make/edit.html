@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>게임 만들기 — 민왕 게임 공방</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#121212">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="mk.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="ib" href="./" aria-label="처음으로"><i data-lucide="arrow-left"></i></a>
+  <input class="title-in" id="title" type="text" maxlength="24" placeholder="게임 제목" aria-label="게임 제목">
+  <button class="ib" id="themeBtn" aria-label="밝게·어둡게 바꾸기"></button>
+  <button class="btn pri sm" id="doneBtn"><i data-lucide="check"></i>완성!</button>
+</div></header>
+
+<main class="wrap ed">
+  <div class="left">
+    <div class="stage"><canvas id="cv" aria-label="게임 미리 보기"></canvas></div>
+    <div class="acts">
+      <button class="btn sec sm" id="againBtn"><i data-lucide="rotate-ccw"></i>처음부터</button>
+      <button class="btn sec sm" id="resetBtn"><i data-lucide="eraser"></i>원래대로</button>
+    </div>
+    <p class="hint" style="text-align:center" id="from"></p>
+  </div>
+  <div class="right">
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-tab="look"><i data-lucide="palette"></i>꾸미기</button>
+      <button class="tab" data-tab="rule"><i data-lucide="sliders-horizontal"></i>규칙</button>
+      <button class="tab" data-tab="wish"><i data-lucide="sparkles"></i>말로 고치기</button>
+    </div>
+    <div class="panel on" id="p-look"></div>
+    <div class="panel" id="p-rule"></div>
+    <div class="panel wish" id="p-wish">
+      <div class="fld">
+        <div class="lb">이렇게 바꾸고 싶어요 <span class="badge">준비 중</span></div>
+        <textarea id="wishTxt" maxlength="100" placeholder="예) 보스가 나오게 해 줘"></textarea>
+        <div class="ex" id="wishEx"></div>
+        <button class="btn pri sm" id="wishBtn"><i data-lucide="send"></i>보내기</button>
+        <p class="hint">곧 AI가 이 말을 읽고 게임을 바로 고쳐 줄 거예요. AI는 사람이 아니라 컴퓨터 프로그램이에요.<br>지금은 준비 중이라, 어떤 말이 많은지 모으고 있어요. 이름·학교·전화번호는 쓰지 마세요.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<dialog id="pubDlg"><form class="dlg" method="dialog" id="pubForm">
+  <div id="pubStep1">
+    <h2>게임 완성!</h2>
+    <p>제목과 별명을 정하면 친구에게 보낼 주소가 생겨요.</p>
+    <label for="pTitle">게임 제목</label>
+    <input type="text" id="pTitle" maxlength="24" autocomplete="off">
+    <label for="pNick">만든 사람 별명</label>
+    <input type="text" id="pNick" maxlength="10" autocomplete="off" placeholder="진짜 이름 말고 별명으로">
+    <div class="err" id="pErr" role="alert"></div>
+    <div class="acts">
+      <button type="button" class="btn sec" id="pCancel">더 고칠래요</button>
+      <button type="submit" class="btn pri" id="pGo"><i data-lucide="rocket"></i>올리기</button>
+    </div>
+  </div>
+  <div id="pubStep2" hidden>
+    <h2>올라갔어요!</h2>
+    <p>이 주소를 친구에게 보내면 바로 할 수 있어요.</p>
+    <div class="link"><input type="text" id="pUrl" readonly aria-label="게임 주소"><button type="button" class="btn pri sm" id="pCopy"><i data-lucide="copy"></i>복사</button></div>
+    <div class="qr" id="pQr" aria-label="게임 주소 QR 코드"></div>
+    <div class="acts">
+      <button type="button" class="btn sec" id="pShare"><i data-lucide="share-2"></i>보내기</button>
+      <a class="btn pri" id="pPlay"><i data-lucide="play"></i>게임 하러 가기</a>
+    </div>
+  </div>
+</form></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="engine.js"></script>
+<script src="mk.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), tpl = q.get('t'), remix = q.get('r'), parent = null;
+  var $ = function (id) { return document.getElementById(id) };
+  var cfg, game, T, tm, titleEl = $('title');
+
+  function start(t, c, title, note) {
+    tpl = t; T = MKE.TPL[tpl]; cfg = MKE.clean(tpl, c);
+    titleEl.value = title; $('from').textContent = note || '';
+    game = new MKE.Game($('cv'), tpl, cfg, { title: title });
+    build(); MK.icons();
+  }
+  function draftKey() { return 'mk_draft_' + tpl + (parent ? '_' + parent : '') }
+  function save() { MK.ls(draftKey(), JSON.stringify({ cfg: cfg, title: titleEl.value })) }
+  function apply() { clearTimeout(tm); tm = setTimeout(function () { game.opts.title = titleEl.value || T.name; game.setCfg(cfg); save() }, 120) }
+
+  function build() {
+    var h = { look: '', rule: '' };
+    T.fields.forEach(function (f) {
+      var s = '';
+      if (f.t === 'emoji') {
+        s = '<div class="fld"><div class="lb">' + f.n + '</div><div class="pick" data-k="' + f.k + '">' +
+          MKE.SETS[f.set].map(function (e) { return '<button type="button" data-v="' + e + '" class="' + (cfg[f.k] === e ? 'on' : '') + '" aria-label="' + f.n + ' ' + e + '">' + e + '</button>' }).join('') + '</div></div>';
+      } else if (f.t === 'bg' || f.t === 'pal') {
+        var src = f.t === 'bg' ? MKE.BGS : MKE.PALS;
+        s = '<div class="fld"><div class="lb">' + f.n + '</div><div class="pick wide" data-k="' + f.k + '">' +
+          Object.keys(src).map(function (k) {
+            var bg = f.t === 'bg' ? 'linear-gradient(160deg,' + src[k].a + ',' + src[k].b + ')' : 'linear-gradient(90deg,' + src[k].c.join(',') + ')';
+            return '<button type="button" data-v="' + k + '" class="' + (cfg[f.k] === k ? 'on' : '') + '" style="background:' + bg + '">' + src[k].n + '</button>';
+          }).join('') + '</div></div>';
+      } else if (f.t === 'bool') {
+        s = '<div class="fld row"><div class="lb">' + f.n + '</div><button type="button" class="sw" role="switch" aria-label="' + f.n + '" aria-checked="' + !!cfg[f.k] + '" data-k="' + f.k + '"></button></div>';
+      } else {
+        s = '<div class="fld"><label for="r_' + f.k + '">' + f.n + '<span class="val" id="v_' + f.k + '">' + cfg[f.k] + (f.unit || '') + '</span></label>' +
+          '<input type="range" id="r_' + f.k + '" data-k="' + f.k + '" data-u="' + (f.unit || '') + '" min="' + f.min + '" max="' + f.max + '" step="' + (f.step || 1) + '" value="' + cfg[f.k] + '">' +
+          (f.lo ? '<div class="ends"><span>' + f.lo + '</span><span>' + f.hi + '</span></div>' : '') + '</div>';
+      }
+      h[f.tab] += s;
+    });
+    $('p-look').innerHTML = h.look; $('p-rule').innerHTML = h.rule;
+  }
+
+  document.querySelector('.right').addEventListener('click', function (e) {
+    var b = e.target.closest('.pick button'), sw = e.target.closest('.sw');
+    if (b) {
+      var box = b.parentNode; cfg[box.dataset.k] = b.dataset.v;
+      box.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b) }); apply();
+    } else if (sw) {
+      var on = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', on); cfg[sw.dataset.k] = on; apply();
+    }
+  });
+  document.querySelector('.right').addEventListener('input', function (e) {
+    var r = e.target; if (r.type !== 'range') return;
+    cfg[r.dataset.k] = Number(r.value); $('v_' + r.dataset.k).textContent = r.value + r.dataset.u; apply();
+  });
+  titleEl.addEventListener('input', apply);
+  document.querySelectorAll('.tab').forEach(function (t) {
+    t.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (x) { x.classList.toggle('on', x === t) });
+      document.querySelectorAll('.panel').forEach(function (p) { p.classList.toggle('on', p.id === 'p-' + t.dataset.tab) });
+    });
+  });
+  $('againBtn').addEventListener('click', function () { game.reset() });
+  $('resetBtn').addEventListener('click', function () { cfg = MKE.defaults(tpl); build(); MK.icons(); apply(); MK.toast('처음 값으로 돌렸어요') });
+
+  // 말로 고치기 (지금은 요청만 모아요)
+  ['보스가 나오게 해 줘', '점수를 두 배로 줘', '배경 음악을 넣어 줘', '아이템을 먹으면 커지게 해 줘', '친구랑 같이 하게 해 줘'].forEach(function (t) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+    b.addEventListener('click', function () { $('wishTxt').value = t; $('wishTxt').focus() }); $('wishEx').appendChild(b);
+  });
+  $('wishBtn').addEventListener('click', function () {
+    var t = $('wishTxt').value.trim(); if (!t) { MK.toast('바꾸고 싶은 것을 써 주세요'); return }
+    $('wishBtn').disabled = true;
+    MK.rpc('mk_wish', { p_vid: MK.vid, p_tpl: tpl, p_txt: t }).then(function () { $('wishTxt').value = ''; MK.toast('잘 받았어요! 고마워요') })
+      .catch(function (e) { MK.toast(MK.why(e)) }).then(function () { $('wishBtn').disabled = false });
+  });
+
+  // 완성 → 올리기
+  var dlg = $('pubDlg');
+  $('doneBtn').addEventListener('click', function () {
+    $('pubStep1').hidden = false; $('pubStep2').hidden = true; $('pErr').textContent = '';
+    $('pTitle').value = titleEl.value.trim() || ('나의 ' + T.name); $('pNick').value = MK.ls('mk_nick') || '';
+    dlg.showModal(); ($('pNick').value ? $('pTitle') : $('pNick')).focus();
+  });
+  $('pCancel').addEventListener('click', function () { dlg.close() });
+  $('pubForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!$('pubStep2').hidden) return;
+    var title = $('pTitle').value.trim(), nick = $('pNick').value.trim(), err = $('pErr');
+    if (!title) { err.textContent = '게임 제목을 써 주세요.'; return }
+    if (!nick) { err.textContent = '별명을 써 주세요.'; return }
+    if (MK.isBad(title) || MK.isBad(nick)) { err.textContent = MK.why({ code: 'bad_word' }); return }
+    err.textContent = ''; $('pGo').disabled = true;
+    MK.rpc('mk_publish', { p_tpl: tpl, p_title: title, p_nick: nick, p_cfg: MKE.clean(tpl, cfg), p_parent: parent, p_vid: MK.vid }).then(function (id) {
+      MK.ls('mk_nick', nick); MK.ls(draftKey(), null);
+      var url = MK.playUrl(id);
+      $('pUrl').value = url; $('pPlay').href = 'play.html?g=' + id; MK.qr($('pQr'), url);
+      $('pShare').hidden = !navigator.share;
+      $('pShare').onclick = function () { navigator.share({ title: title, text: nick + '님이 만든 게임이에요', url: url }).catch(function () { }) };
+      $('pubStep1').hidden = true; $('pubStep2').hidden = false;
+    }).catch(function (e) { err.textContent = MK.why(e) }).then(function () { $('pGo').disabled = false });
+  });
+  $('pCopy').addEventListener('click', function () {
+    MK.copy($('pUrl').value).then(function (ok) { if (!ok) { $('pUrl').select(); try { ok = document.execCommand('copy') } catch (e) { } } MK.toast(ok ? '주소를 복사했어요' : '주소를 길게 눌러 복사해 주세요') });
+  });
+
+  // 시작: 새로 만들기(?t=) 또는 고쳐 만들기(?r=)
+  function fresh() {
+    if (!MKE.TPL[tpl]) tpl = 'stack';
+    var d = null; try { d = JSON.parse(MK.ls('mk_draft_' + tpl) || 'null') } catch (e) { }
+    start(tpl, d ? d.cfg : MKE.defaults(tpl), d && d.title ? d.title : '나의 ' + MKE.TPL[tpl].name, d ? '하던 작업을 이어서 열었어요' : '');
+  }
+  if (remix) {
+    MK.rpc('mk_get', { p_id: remix, p_vid: MK.vid }).then(function (g) {
+      if (!g || !MKE.TPL[g.tpl]) { MK.toast('원래 게임을 찾을 수 없어 새로 시작해요'); fresh(); return }
+      parent = g.id; start(g.tpl, g.cfg, g.title, g.nick + '님의 「' + g.title + '」 고쳐 만드는 중');
+    }).catch(function () { fresh() });
+  } else fresh();
+})();
+</script>
+</body>
+</html>

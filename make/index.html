@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>민왕 게임 공방 — 내 게임 만들고 바로 공유하기</title>
+<meta name="description" content="틀을 고르고, 캐릭터와 규칙을 바꾸고, 버튼 한 번으로 친구에게 보내요. 설치·로그인 없이 만드는 초등학생 게임 공방.">
+<meta property="og:title" content="민왕 게임 공방">
+<meta property="og:description" content="내 게임 만들고 바로 공유하기">
+<meta property="og:image" content="https://game.iux.kr/og.png">
+<meta name="theme-color" content="#121212">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="mk.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="./"><span class="dot"><i data-lucide="gamepad-2"></i></span><span>민왕 게임 공방</span></a>
+  <span class="badge">시험판</span>
+  <span class="sp"></span>
+  <a class="btn sec sm" href="../" title="민왕게임월드로"><i data-lucide="house"></i><span class="t">게임월드</span></a>
+  <button class="ib" id="themeBtn" aria-label="밝게·어둡게 바꾸기"></button>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>내 게임,<br><em>10분이면 완성</em></h1>
+    <p>틀을 고르고 → 캐릭터와 규칙을 바꾸고 → 버튼 한 번으로 친구에게 보내요.</p>
+    <a class="btn pri" href="#tpl"><i data-lucide="plus"></i>게임 만들기</a>
+  </section>
+
+  <div class="sec-h" id="tpl"><h2>틀 고르기</h2></div>
+  <div class="grid tpl" id="tplGrid"></div>
+
+  <div class="sec-h" id="gallery">
+    <h2>친구들이 만든 게임</h2>
+    <div class="chips" role="tablist">
+      <button class="chip on" data-sort="new">새로 나온</button>
+      <button class="chip" data-sort="hot">인기</button>
+      <button class="chip" data-sort="mine">내가 만든</button>
+    </div>
+  </div>
+  <div class="grid" id="list"></div>
+
+  <div class="note">
+    <b>함께 지켜요</b>
+    <ul>
+      <li>진짜 이름, 학교, 전화번호는 쓰지 않아요. 별명만 써요.</li>
+      <li>나쁜 말이 들어간 게임은 올라가지 않아요. 이상한 게임을 보면 신고 버튼을 눌러 주세요.</li>
+      <li>친구 게임이 마음에 들면 '고쳐서 내 게임 만들기'로 나만의 게임을 만들 수 있어요.</li>
+    </ul>
+  </div>
+</main>
+<footer><div class="wrap">민왕 게임 공방 · <a href="../">민왕게임월드</a>에서 만들어요 · 아이콘 Lucide</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="engine.js"></script>
+<script src="mk.js"></script>
+<script>
+(function () {
+  var T = MKE.TPL, h = '';
+  Object.keys(T).forEach(function (k) {
+    var th = MKE.thumb(k, MKE.defaults(k));
+    h += '<a class="card" href="edit.html?t=' + k + '"><div class="th" style="background:' + th.css + '">' +
+      th.emo.map(function (e) { return '<span>' + e + '</span>' }).join('') + '<span class="go"><i data-lucide="pencil"></i></span></div>' +
+      '<h3>' + T[k].name + '</h3><p>' + T[k].desc + '</p></a>';
+  });
+  document.getElementById('tplGrid').innerHTML = h;
+
+  var list = document.getElementById('list'), sort = 'new';
+  function load() {
+    list.innerHTML = '<div class="empty" style="grid-column:1/-1">불러오는 중…</div>';
+    MK.rpc('mk_list', { p_sort: sort, p_limit: 36, p_vid: MK.vid }).then(function (rows) {
+      rows = rows || [];
+      if (!rows.length) {
+        list.innerHTML = '<div class="empty" style="grid-column:1/-1">' + (sort === 'mine' ? '아직 만든 게임이 없어요. 위에서 틀을 골라 첫 게임을 만들어 봐요!' : '아직 게임이 없어요. 첫 번째 게임을 만들어 볼까요?') + '</div>';
+        return;
+      }
+      list.innerHTML = rows.filter(function (g) { return MKE.TPL[g.tpl] }).map(MK.card).join(''); MK.icons();
+    }).catch(function () {
+      list.innerHTML = '<div class="empty" style="grid-column:1/-1">목록을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</div>';
+    });
+  }
+  document.querySelectorAll('.chip').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b) });
+      sort = b.dataset.sort; load();
+    });
+  });
+  MK.icons(); load();
+})();
+</script>
+</body>
+</html>
