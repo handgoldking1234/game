@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>내 정보 — 민왕 게임 공방</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#121212">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="mk.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="./"><span class="dot"><i data-lucide="gamepad-2"></i></span><span class="t">민왕 게임 공방</span></a>
+  <span class="sp"></span>
+  <button class="ib" id="themeBtn" aria-label="밝게·어둡게 바꾸기"></button>
+</div></header>
+
+<main class="wrap">
+  <!-- 게스트: 계정 만들기 · 로그인 -->
+  <div class="narrow" id="vGuest" hidden>
+    <div class="box">
+      <h2>지금은 게스트 모드예요</h2>
+      <p class="sub">로그인하지 않아도 틀로 게임을 만들고 친구 게임을 할 수 있어요.<br>로그인하면 <b>친구 사귀기 · 채팅 · 코딩 작품 올리기</b>를 쓸 수 있어요.</p>
+      <div class="tabs" role="tablist" style="margin:0">
+        <button class="tab on" data-v="new"><i data-lucide="user-plus"></i>처음이에요</button>
+        <button class="tab" data-v="in"><i data-lucide="log-in"></i>로그인</button>
+      </div>
+    </div>
+    <form class="box" id="fNew" autocomplete="off">
+      <h2>계정 만들기</h2>
+      <p class="sub">진짜 이름·학교·전화번호는 쓰지 않아요. 별명과 숫자 비밀번호만 정해요.</p>
+      <label class="lbl" for="nNick">별명 (2~10글자)</label>
+      <input class="in" id="nNick" type="text" maxlength="10" placeholder="진짜 이름 말고 별명으로">
+      <div class="lbl">내 그림</div>
+      <div class="pick" id="nAv"></div>
+      <label class="lbl" for="nPin">비밀번호 (숫자 4~6자리)</label>
+      <input class="in" id="nPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="나만 아는 숫자">
+      <p class="hint">비밀번호를 잊어버리면 찾을 수 없어요. 꼭 기억해 두세요. 생일이나 1234 같은 쉬운 숫자는 피해요.</p>
+      <div class="err" id="nErr" role="alert"></div>
+      <button class="btn pri" type="submit" style="width:100%"><i data-lucide="check"></i>만들기</button>
+    </form>
+    <form class="box" id="fIn" hidden autocomplete="off">
+      <h2>로그인</h2>
+      <label class="lbl" for="iId">친구 코드 (6글자)</label>
+      <input class="in" id="iId" type="text" maxlength="6" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.1em" placeholder="예) AB3K7M">
+      <label class="lbl" for="iPin">비밀번호</label>
+      <input class="in" id="iPin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
+      <div class="err" id="iErr" role="alert"></div>
+      <button class="btn pri" type="submit" style="width:100%"><i data-lucide="log-in"></i>로그인</button>
+    </form>
+  </div>
+
+  <!-- 프로필 (내 것 또는 친구 것) -->
+  <div id="vProf" hidden style="padding:20px 0 60px">
+    <div class="box">
+      <div class="who"><div class="face" id="pFace"></div><div>
+        <h1 id="pNick"></h1>
+        <div style="margin-top:6px"><span class="code" id="pCode"></span> <span class="hint" id="pCodeHint"></span></div>
+      </div></div>
+      <div class="rowb" id="pActs"></div>
+      <p class="hint" id="pMsg"></p>
+    </div>
+    <div class="box" id="avBox" hidden>
+      <h2>내 그림 바꾸기</h2>
+      <div class="pick" id="avPick"></div>
+    </div>
+    <div class="sec-h" style="margin-top:20px"><h2 id="pGamesH">만든 게임</h2></div>
+    <div class="grid" id="pGames"></div>
+  </div>
+
+  <div class="narrow" id="vMiss" hidden><div class="empty"><p>그런 친구를 찾을 수 없어요.</p><a class="btn pri" href="./">처음으로</a></div></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="engine.js"></script>
+<script src="mk.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), who = (q.get('u') || '').toLowerCase(), next = q.get('next');
+  var $ = function (i) { return document.getElementById(i) }, AV = MKE.SETS.chars, av = AV[0];
+  function go() { location.href = next && /^[a-z]+\.html(\?[\w=&%.-]*)?$/.test(next) ? next : 'me.html' }
+
+  function pickBox(el, cur, on) {
+    el.innerHTML = AV.map(function (e) { return '<button type="button" data-v="' + e + '" class="' + (e === cur ? 'on' : '') + '" aria-label="그림 ' + e + '">' + e + '</button>' }).join('');
+    el.onclick = function (ev) {
+      var b = ev.target.closest('button'); if (!b) return;
+      el.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b) }); on(b.dataset.v);
+    };
+  }
+
+  function guest() {
+    $('vGuest').hidden = false;
+    pickBox($('nAv'), av, function (v) { av = v });
+    document.querySelectorAll('#vGuest .tab').forEach(function (t) {
+      t.addEventListener('click', function () {
+        document.querySelectorAll('#vGuest .tab').forEach(function (x) { x.classList.toggle('on', x === t) });
+        $('fNew').hidden = t.dataset.v !== 'new'; $('fIn').hidden = t.dataset.v !== 'in';
+      });
+    });
+    $('fNew').addEventListener('submit', function (e) {
+      e.preventDefault(); var nick = $('nNick').value.trim(), pin = $('nPin').value, err = $('nErr');
+      if (nick.length < 2) { err.textContent = '별명은 2글자보다 길게 써 주세요.'; return }
+      if (MK.isBad(nick)) { err.textContent = MK.why({ code: 'bad_word' }); return }
+      if (!/^[0-9]{4,6}$/.test(pin)) { err.textContent = MK.why({ code: 'bad_pin' }); return }
+      err.textContent = '';
+      MK.rpc('mk_signup', { p_nick: nick, p_avatar: av, p_pin: pin, p_vid: MK.vid }).then(function (s) { MK.setSession(s); MK.ls('mk_nick', s.nick); go() })
+        .catch(function (x) { err.textContent = MK.why(x) });
+    });
+    $('fIn').addEventListener('submit', function (e) {
+      e.preventDefault(); var err = $('iErr');
+      MK.rpc('mk_login', { p_id: $('iId').value.trim(), p_pin: $('iPin').value }).then(function (s) {
+        if (!s || s.err) { err.textContent = MK.why({ code: s && s.err }); return }
+        MK.setSession(s); MK.ls('mk_nick', s.nick); go();
+      }).catch(function (x) { err.textContent = MK.why(x) });
+    });
+    MK.icons();
+  }
+
+  function btn(cls, icon, text, fn, href) {
+    var b = document.createElement(href ? 'a' : 'button'); b.className = 'btn sm ' + cls; b.innerHTML = '<i data-lucide="' + icon + '"></i>' + text;
+    if (href) b.href = href; else { b.type = 'button'; b.addEventListener('click', fn) } return b;
+  }
+  function profile(id) {
+    MK.auth('mk_profile', { p_id: id }).then(function (p) {
+      if (!p) { $('vMiss').hidden = false; return }
+      var mine = p.rel === 'me', acts = $('pActs'); acts.innerHTML = '';
+      document.title = p.nick + ' — 민왕 게임 공방';
+      $('vProf').hidden = false; $('pFace').textContent = p.avatar; $('pNick').textContent = p.nick; $('pCode').textContent = p.id;
+      $('pCodeHint').textContent = mine ? '내 친구 코드 (로그인할 때도 써요)' : '친구 코드';
+      $('pGamesH').textContent = mine ? '내가 만든 게임' : p.nick + '님이 만든 게임';
+      var invite = location.origin + location.pathname.replace(/[^/]*$/, '') + 'friends.html?add=' + p.id;
+      if (mine) {
+        acts.appendChild(btn('pri', 'user-plus', '친구 초대 주소 복사', function () { MK.copy(invite).then(function (ok) { MK.toast(ok ? '초대 주소를 복사했어요. 친구에게 보내 주세요' : invite) }) }));
+        acts.appendChild(btn('sec', 'users', '친구·채팅', null, 'friends.html'));
+        acts.appendChild(btn('sec', 'log-out', '로그아웃', function () { MK.auth('mk_logout').catch(function () { }).then(function () { MK.setSession(null); location.href = './' }) }));
+        $('avBox').hidden = false;
+        pickBox($('avPick'), p.avatar, function (v) {
+          MK.auth('mk_avatar_set', { p_avatar: v }).then(function () { $('pFace').textContent = v; MK.setSession({ id: p.id, nick: p.nick, avatar: v }); MK.toast('그림을 바꿨어요') }).catch(function (x) { MK.toast(MK.why(x)) });
+        });
+      } else if (p.rel === 'guest') {
+        acts.appendChild(btn('pri', 'log-in', '로그인하고 친구 신청', null, 'me.html?next=' + encodeURIComponent('friends.html?add=' + p.id)));
+      } else if (p.rel === 'ok') {
+        acts.appendChild(btn('pri', 'message-circle', '채팅하기', null, 'friends.html?c=' + p.id));
+        $('pMsg').textContent = '서로 친구예요.';
+      } else if (p.rel === 'sent') { $('pMsg').textContent = '친구 신청을 보냈어요. 친구가 받아 주면 이야기할 수 있어요.' }
+      else {
+        acts.appendChild(btn('pri', 'user-plus', p.rel === 'got' ? '친구 신청 받기' : '친구 신청', function () {
+          MK.auth('mk_friend_add', { p_id: p.id }).then(function (r) { MK.toast(r === 'ok' ? '친구가 됐어요!' : '친구 신청을 보냈어요'); profile(id) }).catch(function (x) { MK.toast(MK.why(x)) });
+        }));
+      }
+      var g = (p.games || []).filter(function (x) { return MK.known(x.tpl) });
+      $('pGames').innerHTML = g.length ? g.map(MK.card).join('') : '<div class="empty" style="grid-column:1/-1">아직 만든 게임이 없어요.</div>';
+      MK.icons();
+    }).catch(function () { $('vMiss').hidden = false });
+  }
+
+  var me = MK.me();
+  if (who) profile(who); else if (me) profile(me.id); else guest();
+})();
+</script>
+</body>
+</html>

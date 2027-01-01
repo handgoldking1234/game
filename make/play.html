@@ -24,11 +24,12 @@
   <div id="info" hidden>
     <h1 id="gTitle"></h1>
     <div class="by">
-      <span><i data-lucide="user-round"></i><b id="gNick"></b></span>
+      <span><i data-lucide="user-round"></i><a id="gNick" style="font-weight:700"></a></span>
       <span><i data-lucide="play"></i><span id="gPlays">0</span>번</span>
       <span><i data-lucide="shuffle"></i><span id="gRemix">0</span>번 고쳐 만듦</span>
     </div>
     <p class="hint" id="gParent" hidden></p>
+    <p class="hint" id="gNote" hidden></p>
     <div class="row">
       <button class="btn sec" id="likeBtn" aria-pressed="false"><i data-lucide="heart"></i><span id="gLikes">0</span></button>
       <button class="btn sec" id="shareBtn"><i data-lucide="share-2"></i>보내기</button>
@@ -74,14 +75,26 @@
   function miss() { $('miss').hidden = false; document.querySelector('.stage').hidden = true }
   if (!id || !/^[a-z0-9]{5,12}$/.test(id)) { miss(); return }
 
-  MK.rpc('mk_get', { p_id: id, p_vid: MK.vid }).then(function (g) {
-    if (!g || !MKE.TPL[g.tpl]) { miss(); return }
+  MK.auth('mk_get', { p_id: id, p_vid: MK.vid }).then(function (g) {
+    if (!g || !MK.known(g.tpl)) { miss(); return }
+    var coded = !!MK.KIND[g.tpl];
     document.title = g.title + ' — 민왕 게임 공방';
-    $('gTitle').textContent = g.title; $('gNick').textContent = g.nick;
+    $('gTitle').textContent = g.title; $('gNick').textContent = (g.avatar ? g.avatar + ' ' : '') + g.nick; if (g.uid) { $('gNick').href = 'me.html?u=' + g.uid; $('gNick').style.textDecoration = 'underline' }
     $('gPlays').textContent = g.plays; $('gRemix').textContent = g.remixes; $('gLikes').textContent = g.likes;
-    $('remixBtn').href = 'edit.html?r=' + g.id;
+    $('remixBtn').href = coded ? 'code.html?k=js&r=' + g.id : 'edit.html?r=' + g.id; if (coded && g.tpl !== 'js') $('remixBtn').parentNode.hidden = true;
     if (g.parent) { $('gParent').hidden = false; $('gParent').innerHTML = '다른 게임을 고쳐 만들었어요 · <a href="play.html?g=' + MK.esc(g.parent) + '" style="text-decoration:underline">원래 게임 보기</a>' }
     setLike(g.liked); $('info').hidden = false;
+    if (coded) {
+      var st = document.querySelector('.stage'), data = g.tpl === 'js' || g.tpl === 'html' ? g.code : (g.cfg || {}).pid, note = [];
+      st.classList.add('wide'); document.querySelector('.pl').classList.add('wide'); st.innerHTML = ''; st.appendChild(MK.frame(g.tpl, data));
+      if (g.listed === false) note.push('주소를 아는 사람과 친구에게만 보이는 작품이에요.');
+      if (g.tpl === 'scratch' || g.tpl === 'entry') note.push('<a href="' + MK.openUrl(g.tpl, encodeURIComponent(data)) + '" target="_blank" rel="noopener" style="text-decoration:underline">' + MK.kindName(g.tpl) + '에서 열기</a>');
+      note.push('<button type="button" id="fsBtn" style="text-decoration:underline">크게 보기</button>');
+      $('gNote').hidden = false; $('gNote').innerHTML = note.join(' · ');
+      $('fsBtn').addEventListener('click', function () { var el = st; (el.requestFullscreen || el.webkitRequestFullscreen || function () { }).call(el) });
+      MK.rpc('mk_play', { p_id: id }).catch(function () { });
+      return;
+    }
     new MKE.Game($('cv'), g.tpl, g.cfg, {
       title: g.title,
       onStart: function () { if (counted) return; counted = true; MK.rpc('mk_play', { p_id: id }).catch(function () { }) }

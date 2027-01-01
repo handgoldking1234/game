@@ -157,7 +157,7 @@
   var dlg = $('pubDlg');
   $('doneBtn').addEventListener('click', function () {
     $('pubStep1').hidden = false; $('pubStep2').hidden = true; $('pErr').textContent = '';
-    $('pTitle').value = titleEl.value.trim() || ('나의 ' + T.name); $('pNick').value = MK.ls('mk_nick') || '';
+    $('pTitle').value = titleEl.value.trim() || ('나의 ' + T.name); var m0 = MK.me(); $('pNick').value = m0 ? m0.nick : (MK.ls('mk_nick') || ''); $('pNick').readOnly = !!m0;
     dlg.showModal(); ($('pNick').value ? $('pTitle') : $('pNick')).focus();
   });
   $('pCancel').addEventListener('click', function () { dlg.close() });
@@ -169,7 +169,7 @@
     if (!nick) { err.textContent = '별명을 써 주세요.'; return }
     if (MK.isBad(title) || MK.isBad(nick)) { err.textContent = MK.why({ code: 'bad_word' }); return }
     err.textContent = ''; $('pGo').disabled = true;
-    MK.rpc('mk_publish', { p_tpl: tpl, p_title: title, p_nick: nick, p_cfg: MKE.clean(tpl, cfg), p_parent: parent, p_vid: MK.vid }).then(function (id) {
+    MK.auth('mk_publish', { p_tpl: tpl, p_title: title, p_nick: nick, p_cfg: MKE.clean(tpl, cfg), p_parent: parent, p_vid: MK.vid }).then(function (id) {
       MK.ls('mk_nick', nick); MK.ls(draftKey(), null);
       var url = MK.playUrl(id);
       $('pUrl').value = url; $('pPlay').href = 'play.html?g=' + id; MK.qr($('pQr'), url);
@@ -189,7 +189,7 @@
     start(tpl, d ? d.cfg : MKE.defaults(tpl), d && d.title ? d.title : '나의 ' + MKE.TPL[tpl].name, d ? '하던 작업을 이어서 열었어요' : '');
   }
   if (remix) {
-    MK.rpc('mk_get', { p_id: remix, p_vid: MK.vid }).then(function (g) {
+    MK.auth('mk_get', { p_id: remix, p_vid: MK.vid }).then(function (g) {
       if (!g || !MKE.TPL[g.tpl]) { MK.toast('원래 게임을 찾을 수 없어 새로 시작해요'); fresh(); return }
       parent = g.id; start(g.tpl, g.cfg, g.title, g.nick + '님의 「' + g.title + '」 고쳐 만드는 중');
     }).catch(function () { fresh() });

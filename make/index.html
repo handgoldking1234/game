@@ -31,6 +31,9 @@
   <div class="sec-h" id="tpl"><h2>틀 고르기</h2></div>
   <div class="grid tpl" id="tplGrid"></div>
 
+  <div class="sec-h" id="code"><h2>코딩으로 만들기</h2><span class="badge">로그인하고 올려요</span></div>
+  <div class="grid tpl" id="codeGrid"></div>
+
   <div class="sec-h" id="gallery">
     <h2>친구들이 만든 게임</h2>
     <div class="chips" role="tablist">
@@ -46,6 +49,7 @@
     <ul>
       <li>진짜 이름, 학교, 전화번호는 쓰지 않아요. 별명만 써요.</li>
       <li>나쁜 말이 들어간 게임은 올라가지 않아요. 이상한 게임을 보면 신고 버튼을 눌러 주세요.</li>
+      <li>친구와 채팅은 로그인한 뒤, 서로 친구가 된 사람하고만 할 수 있어요.</li>
       <li>친구 게임이 마음에 들면 '고쳐서 내 게임 만들기'로 나만의 게임을 만들 수 있어요.</li>
     </ul>
   </div>
@@ -65,17 +69,24 @@
       '<h3>' + T[k].name + '</h3><p>' + T[k].desc + '</p></a>';
   });
   document.getElementById('tplGrid').innerHTML = h;
+  var CD = { html: 'AI에게 부탁해서 만든 게임을 올려요', js: '코드를 직접 써서 만들어요', scratch: '스크래치 작품을 가져와요', entry: '엔트리 작품을 가져와요' }, ch = '';
+  ['html', 'js', 'scratch', 'entry'].forEach(function (k) {
+    var K = MK.KIND[k];
+    ch += '<a class="card" href="code.html?k=' + k + '"><div class="th" style="background:' + K.css + ';aspect-ratio:16/7"><span>' + K.emo + '</span><span class="go"><i data-lucide="pencil"></i></span></div>' +
+      '<h3>' + (k === 'html' ? 'AI로 만들기' : K.name) + '</h3><p>' + CD[k] + '</p></a>';
+  });
+  document.getElementById('codeGrid').innerHTML = ch;
 
   var list = document.getElementById('list'), sort = 'new';
   function load() {
     list.innerHTML = '<div class="empty" style="grid-column:1/-1">불러오는 중…</div>';
-    MK.rpc('mk_list', { p_sort: sort, p_limit: 36, p_vid: MK.vid }).then(function (rows) {
+    MK.auth('mk_list', { p_sort: sort, p_limit: 36, p_vid: MK.vid }).then(function (rows) {
       rows = rows || [];
       if (!rows.length) {
         list.innerHTML = '<div class="empty" style="grid-column:1/-1">' + (sort === 'mine' ? '아직 만든 게임이 없어요. 위에서 틀을 골라 첫 게임을 만들어 봐요!' : '아직 게임이 없어요. 첫 번째 게임을 만들어 볼까요?') + '</div>';
         return;
       }
-      list.innerHTML = rows.filter(function (g) { return MKE.TPL[g.tpl] }).map(MK.card).join(''); MK.icons();
+      list.innerHTML = rows.filter(function (g) { return MK.known(g.tpl) }).map(MK.card).join(''); MK.icons();
     }).catch(function () {
       list.innerHTML = '<div class="empty" style="grid-column:1/-1">목록을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</div>';
     });

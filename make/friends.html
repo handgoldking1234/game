@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>친구와 채팅 — 민왕 게임 공방</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#121212">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="mk.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="./"><span class="dot"><i data-lucide="gamepad-2"></i></span><span class="t">민왕 게임 공방</span></a>
+  <span class="sp"></span>
+  <button class="ib" id="themeBtn" aria-label="밝게·어둡게 바꾸기"></button>
+</div></header>
+
+<main class="wrap">
+  <div class="narrow" id="vGuest" hidden><div class="box">
+    <h2>친구와 채팅은 로그인하고 써요</h2>
+    <p class="sub" id="gMsg">계정을 만들면 친구 코드가 생기고, 친구를 초대해 이야기할 수 있어요.</p>
+    <a class="btn pri" id="gGo" href="me.html"><i data-lucide="log-in"></i>로그인 · 계정 만들기</a>
+  </div></div>
+
+  <div class="fr" id="vMain" hidden>
+    <div>
+      <div class="box">
+        <h2>친구 초대하기</h2>
+        <p class="sub">내 친구 코드 <span class="code" id="myCode"></span></p>
+        <div class="rowb" style="margin-top:0">
+          <button class="btn pri sm" id="invBtn"><i data-lucide="link"></i>초대 주소 복사</button>
+          <button class="btn sec sm" id="invShare" hidden><i data-lucide="share-2"></i>보내기</button>
+        </div>
+        <form id="addForm" style="margin-top:14px">
+          <label class="lbl" for="addId" style="margin-top:0">친구 코드로 신청하기</label>
+          <div class="link"><input class="in" id="addId" type="text" maxlength="6" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.1em" placeholder="친구 코드 6글자">
+          <button class="btn pri sm" type="submit" style="height:48px"><i data-lucide="user-plus"></i>신청</button></div>
+        </form>
+      </div>
+      <div class="box" id="gotBox" hidden><h2>받은 친구 신청</h2><ul class="ppl" id="gotList"></ul></div>
+      <div class="box"><h2>내 친구</h2><ul class="ppl" id="frList"></ul></div>
+      <div class="box" id="sentBox" hidden><h2>보낸 신청</h2><ul class="ppl" id="sentList"></ul></div>
+      <div class="note" style="margin-top:0"><b>채팅 약속</b><ul>
+        <li>친구가 된 사람하고만 이야기할 수 있어요.</li>
+        <li>진짜 이름, 학교, 전화번호, 집 주소, 비밀번호는 말하지 않아요.</li>
+        <li>만나자고 하거나 다른 앱으로 부르는 사람이 있으면 어른에게 알리고 신고해요.</li>
+        <li>대화는 안전을 위해 저장돼요. 신고하면 관리자가 확인해요.</li>
+      </ul></div>
+    </div>
+    <section class="chat" id="chat" aria-label="채팅">
+      <div class="none" id="chatNone">친구를 누르면 여기서 이야기할 수 있어요.</div>
+      <div class="chat-h" id="chatH" hidden>
+        <button class="ib back" id="chatBack" aria-label="친구 목록으로"><i data-lucide="arrow-left"></i></button>
+        <span class="face" id="chatFace" style="font-size:24px"></span><a id="chatName" style="flex:1"></a>
+        <button class="btn sm" id="unfBtn" style="color:var(--sub)"><i data-lucide="user-minus"></i>친구 끊기</button>
+      </div>
+      <div class="msgs" id="msgs" hidden aria-live="polite"></div>
+      <form class="chat-f" id="chatF" hidden>
+        <input id="chatIn" type="text" maxlength="200" placeholder="친구에게 말하기" autocomplete="off" aria-label="보낼 말">
+        <button class="btn pri sm" type="submit" aria-label="보내기" style="height:44px"><i data-lucide="send"></i></button>
+      </form>
+      <p class="chat-n" id="chatN" hidden>이름·전화번호·주소·링크는 보낼 수 없어요. 기분 나쁜 말을 들으면 말풍선 옆 깃발을 눌러 신고해요.</p>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="engine.js"></script>
+<script src="mk.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), add = (q.get('add') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6), open = (q.get('c') || '').toLowerCase();
+  var $ = function (i) { return document.getElementById(i) }, me = MK.me(), cur = null, last = 0, timer = null, friends = [];
+  if (!me) {
+    $('vGuest').hidden = false;
+    if (add) { $('gMsg').textContent = '친구가 초대했어요! 로그인하거나 계정을 만들면 친구 신청이 보내져요.'; $('gGo').href = 'me.html?next=' + encodeURIComponent('friends.html?add=' + add) }
+    return;
+  }
+  $('vMain').hidden = false; $('myCode').textContent = me.id;
+  var invite = location.origin + location.pathname + '?add=' + me.id;
+  $('invBtn').addEventListener('click', function () { MK.copy(invite).then(function (ok) { MK.toast(ok ? '초대 주소를 복사했어요. 친구에게 보내 주세요' : invite) }) });
+  if (navigator.share) { $('invShare').hidden = false; $('invShare').addEventListener('click', function () { navigator.share({ title: '민왕 게임 공방', text: me.nick + '님이 친구로 초대했어요', url: invite }).catch(function () { }) }) }
+
+  function li(u, right, pick) {
+    var el = document.createElement('li'); if (pick) el.className = 'pick';
+    el.innerHTML = '<span class="face"></span><span class="nm"></span>';
+    el.children[0].textContent = u.avatar; el.children[1].innerHTML = MK.esc(u.nick) + '<small>' + MK.esc(u.id) + '</small>';
+    (right || []).forEach(function (r) { el.appendChild(r) }); return el;
+  }
+  function sb(cls, text, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm ' + cls; b.textContent = text; b.addEventListener('click', function (e) { e.stopPropagation(); fn() }); return b }
+  function act(fn, args, msg) { return MK.auth(fn, args).then(function (r) { if (msg) MK.toast(typeof msg === 'function' ? msg(r) : msg); load(); return r }).catch(function (x) { MK.toast(MK.why(x)) }) }
+
+  function load() {
+    return MK.auth('mk_friends_list').then(function (d) {
+      friends = d.friends || [];
+      var got = $('gotList'), fr = $('frList'), sent = $('sentList'); got.innerHTML = fr.innerHTML = sent.innerHTML = '';
+      $('gotBox').hidden = !(d.got || []).length; $('sentBox').hidden = !(d.sent || []).length;
+      (d.got || []).forEach(function (u) {
+        got.appendChild(li(u, [sb('pri', '받기', function () { act('mk_friend_add', { p_id: u.id }, '친구가 됐어요!') }), sb('sec', '거절', function () { act('mk_friend_remove', { p_id: u.id }) })]));
+      });
+      (d.sent || []).forEach(function (u) { sent.appendChild(li(u, [sb('sec', '취소', function () { act('mk_friend_remove', { p_id: u.id }) })])) });
+      if (!friends.length) fr.innerHTML = '<li style="color:var(--sub)">아직 친구가 없어요. 초대 주소를 보내거나 친구 코드로 신청해 봐요.</li>';
+      friends.forEach(function (u) {
+        var n = document.createElement('span'); n.className = 'n'; n.textContent = u.unread; n.hidden = !(u.unread > 0) || (cur && cur.id === u.id);
+        var el = li(u, [n], true); if (cur && cur.id === u.id) el.classList.add('on');
+        el.addEventListener('click', function () { openChat(u) }); fr.appendChild(el);
+      });
+    }).catch(function (x) { if (x.code === 'no_login') location.reload(); else MK.toast(MK.why(x)) });
+  }
+
+  $('addForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var id = $('addId').value.trim().toLowerCase(); if (id.length < 6) { MK.toast('친구 코드 6글자를 써 주세요'); return }
+    act('mk_friend_add', { p_id: id }, function (r) { return r === 'ok' ? '친구가 됐어요!' : '친구 신청을 보냈어요' }).then(function () { $('addId').value = '' });
+  });
+
+  function bubble(m) {
+    var el = document.createElement('div'); el.className = 'msg' + (m.me ? ' me' : ''); el.textContent = m.txt;
+    if (!m.me) {
+      var r = document.createElement('button'); r.type = 'button'; r.className = 'rp'; r.setAttribute('aria-label', '이 말 신고하기'); r.innerHTML = '<i data-lucide="flag"></i>';
+      r.addEventListener('click', function () { if (r.dataset.done) return; MK.auth('mk_chat_report', { p_id: m.id }).then(function () { r.dataset.done = 1; r.style.color = 'var(--warn)'; r.style.opacity = 1; MK.toast('신고를 받았어요. 알려 줘서 고마워요') }).catch(function (x) { MK.toast(MK.why(x)) }) });
+      el.appendChild(r);
+    }
+    return el;
+  }
+  function poll() {
+    if (!cur || document.hidden) return;
+    var id = cur.id;
+    MK.auth('mk_chat_list', { p_with: id, p_after: last }).then(function (rows) {
+      if (!cur || cur.id !== id || !rows || !rows.length) return;
+      var box = $('msgs'), bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+      rows.forEach(function (m) { if (m.id > last) { box.appendChild(bubble(m)); last = m.id } });
+      MK.icons(); if (bottom) box.scrollTop = box.scrollHeight;
+    }).catch(function (x) { if (x.code === 'not_friend') { closeChat(); load() } });
+  }
+  function openChat(u) {
+    cur = u; last = 0; clearInterval(timer);
+    ['chatH', 'msgs', 'chatF', 'chatN'].forEach(function (i) { $(i).hidden = false }); $('chatNone').hidden = true;
+    $('chatFace').textContent = u.avatar; $('chatName').textContent = u.nick; $('chatName').href = 'me.html?u=' + u.id;
+    $('msgs').innerHTML = ''; $('chat').classList.add('open');
+    document.querySelectorAll('#frList li').forEach(function (x) { x.classList.remove('on') });
+    poll(); timer = setInterval(poll, 4000); load();
+    if (window.innerWidth > 760) $('chatIn').focus();
+  }
+  function closeChat() {
+    cur = null; clearInterval(timer); $('chat').classList.remove('open');
+    ['chatH', 'msgs', 'chatF', 'chatN'].forEach(function (i) { $(i).hidden = true }); $('chatNone').hidden = false;
+  }
+  $('chatBack').addEventListener('click', function () { closeChat(); load() });
+  $('unfBtn').addEventListener('click', function () {
+    if (!cur) return; var u = cur;
+    if ($('unfBtn').dataset.sure !== u.id) { $('unfBtn').dataset.sure = u.id; MK.toast('한 번 더 누르면 ' + u.nick + '님과 친구를 끊어요'); return }
+    $('unfBtn').dataset.sure = ''; closeChat(); act('mk_friend_remove', { p_id: u.id }, '친구를 끊었어요');
+  });
+  $('chatF').addEventListener('submit', function (e) {
+    e.preventDefault(); var t = $('chatIn').value.trim(); if (!t || !cur) return;
+    if (MK.isBad(t)) { MK.toast('나쁜 말은 보낼 수 없어요'); return }
+    $('chatIn').value = '';
+    MK.auth('mk_chat_send', { p_to: cur.id, p_txt: t }).then(poll).catch(function (x) { $('chatIn').value = t; MK.toast(MK.why(x)) });
+  });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll() });
+
+  load().then(function () {
+    if (add && add !== me.id) {
+      // 초대 주소로 들어와도 바로 신청하지 않아요. 누구인지 보고 직접 '신청'을 눌러요.
+      $('addId').value = add; history.replaceState(null, '', location.pathname);
+      MK.auth('mk_profile', { p_id: add }).then(function (p) {
+        if (!p) { MK.toast('초대한 친구를 찾을 수 없어요'); return }
+        if (p.rel === 'ok') MK.toast(p.nick + '님과는 이미 친구예요');
+        else MK.toast(p.avatar + ' ' + p.nick + '님이 초대했어요. 아는 친구가 맞으면 신청을 눌러요');
+      }).catch(function () { });
+    }
+    if (open) { var u = friends.filter(function (f) { return f.id === open })[0]; if (u) openChat(u) }
+  });
+  MK.icons();
+})();
+</script>
+</body>
+</html>
