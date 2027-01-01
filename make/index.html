@@ -39,6 +39,7 @@
     <div class="chips" role="tablist">
       <button class="chip on" data-sort="new">새로 나온</button>
       <button class="chip" data-sort="hot">인기</button>
+      <button class="chip" data-sort="mw">민왕월드</button>
       <button class="chip" data-sort="mine">내가 만든</button>
     </div>
   </div>
@@ -58,6 +59,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="engine.js"></script>
+<script src="mw.js"></script>
 <script src="mk.js"></script>
 <script>
 (function () {
@@ -78,17 +80,19 @@
   document.getElementById('codeGrid').innerHTML = ch;
 
   var list = document.getElementById('list'), sort = 'new';
+  function mwCards() { return (window.MKW || []).map(MK.mwCard).join('') }
   function load() {
+    if (sort === 'mw') { list.innerHTML = mwCards(); MK.icons(); return }
     list.innerHTML = '<div class="empty" style="grid-column:1/-1">불러오는 중…</div>';
     MK.auth('mk_list', { p_sort: sort, p_limit: 36, p_vid: MK.vid }).then(function (rows) {
-      rows = rows || [];
-      if (!rows.length) {
-        list.innerHTML = '<div class="empty" style="grid-column:1/-1">' + (sort === 'mine' ? '아직 만든 게임이 없어요. 위에서 틀을 골라 첫 게임을 만들어 봐요!' : '아직 게임이 없어요. 첫 번째 게임을 만들어 볼까요?') + '</div>';
-        return;
-      }
-      list.innerHTML = rows.filter(function (g) { return MK.known(g.tpl) }).map(MK.card).join(''); MK.icons();
+      rows = (rows || []).filter(function (g) { return MK.known(g.tpl) });
+      var h = rows.map(MK.card).join('');
+      if (sort !== 'mine') h += mwCards();   // 민왕월드 게임도 함께 보여 줘요
+      list.innerHTML = h || '<div class="empty" style="grid-column:1/-1">아직 만든 게임이 없어요. 위에서 틀을 골라 첫 게임을 만들어 봐요!</div>';
+      MK.icons();
     }).catch(function () {
-      list.innerHTML = '<div class="empty" style="grid-column:1/-1">목록을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</div>';
+      list.innerHTML = sort === 'mine' ? '<div class="empty" style="grid-column:1/-1">목록을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</div>' : mwCards();
+      MK.icons();
     });
   }
   document.querySelectorAll('.chip').forEach(function (b) {

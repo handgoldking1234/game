@@ -40,7 +40,7 @@ create index if not exists mk_msgs_pair on public.mk_msgs (least(s, r), greatest
 create index if not exists mk_msgs_s on public.mk_msgs (s, ts desc);
 
 alter table public.mk_games add column if not exists uid text;
-alter table public.mk_games add column if not exists code text check (code is null or char_length(code) <= 400000);
+alter table public.mk_games add column if not exists code text check (code is null or char_length(code) <= 600000);
 alter table public.mk_games add column if not exists listed boolean not null default true;
 alter table public.mk_games drop constraint if exists mk_games_tpl_check;
 alter table public.mk_games add constraint mk_games_tpl_check check (tpl in ('stack','run','catch','js','html','scratch','entry'));
@@ -259,8 +259,10 @@ begin
   if p_vid is null or char_length(p_vid) < 8 or char_length(p_vid) > 40 then raise exception 'bad_vid'; end if;
   if p_tpl in ('js','html') then
     if p_code is null or char_length(p_code) < 1 then raise exception 'bad_code'; end if;
-    if char_length(p_code) > 400000 then raise exception 'too_big'; end if;
-    v_code := p_code; v_cfg := '{}'::jsonb;
+    if char_length(p_code) > 600000 then raise exception 'too_big'; end if;
+    v_code := p_code;
+    -- 민왕월드 게임을 복사해 고친 작품이면 어떤 게임에서 왔는지만 남겨요
+    v_cfg := case when coalesce(p_cfg->>'from','') ~ '^mw:[a-z0-9-]{1,30}$' then jsonb_build_object('from', p_cfg->>'from') else '{}'::jsonb end;
   elsif p_tpl in ('scratch','entry') then
     if coalesce(p_cfg->>'pid','') !~ '^[0-9a-f]{1,40}$' then raise exception 'bad_link'; end if;
     v_cfg := jsonb_build_object('pid', p_cfg->>'pid');
@@ -313,3 +315,30 @@ grant execute on function public.mk_signup(text,text,text,text), public.mk_login
   public.mk_avatar_set(text,text), public.mk_friend_add(text,text), public.mk_friend_remove(text,text), public.mk_friends_list(text),
   public.mk_chat_send(text,text,text), public.mk_chat_list(text,text,bigint), public.mk_chat_report(text,bigint), public.mk_profile(text,text),
   public.mk_publish(text,text,text,jsonb,text,text,text,text), public.mk_get(text,text,text), public.mk_list(text,int,text,text) to anon, authenticated;
+
+-- ============================================================
+-- 사이트 안에서 AI에게 부탁하기 (api/make-ai.js가 불러요)
+-- 로그인한 사람만, 한 사람 하루 5번 · 모두 합쳐 하루 100번까지. 숫자를 바꾸려면 아래 함수의 숫자를 고쳐요.
+-- ============================================================
+create table if not exists public.mk_ai_log (
+  id bigserial primary key, ts timestamptz not null default now(),
+  uid text not null, kind text, n_in int
+);
+create index if not exists mk_ai_log_uid on public.mk_ai_log (uid, ts desc);
+create index if not exists mk_ai_log_ts on public.mk_ai_log (ts desc);
+alter table public.mk_ai_log enable row level security;
+drop policy if exists mk_ai_log_adm on public.mk_ai_log;
+create policy mk_ai_log_adm on public.mk_ai_log for select to authenticated using (public.mw_is_admin());
+
+create or replace function public.mk_ai_begin(p_tok text, p_kind text, p_in int) returns json
+language plpgsql security definer set search_path = public as $$
+declare me text := public.mk_need(p_tok); v_used int; v_user_max int := 5; v_all_max int := 100;
+begin
+  select count(*) into v_used from public.mk_ai_log where uid = me and ts > now() - interval '1 day';
+  if v_used >= v_user_max then raise exception 'ai_limit'; end if;
+  if (select count(*) from public.mk_ai_log where ts > now() - interval '1 day') >= v_all_max then raise exception 'ai_busy'; end if;
+  insert into public.mk_ai_log (uid, kind, n_in) values (me, left(coalesce(p_kind,''), 8), least(greatest(coalesce(p_in, 0), 0), 1000000));
+  return json_build_object('left', v_user_max - v_used - 1);
+end $$;
+revoke all on function public.mk_ai_begin(text,text,int) from public;
+grant execute on function public.mk_ai_begin(text,text,int) to anon, authenticated;

@@ -38,7 +38,7 @@
     no_login: '로그인이 필요해요.', bad_pin: '비밀번호는 숫자 4~6자리로 정해 주세요.', bad_login: '친구 코드나 비밀번호가 맞지 않아요.',
     locked: '여러 번 틀렸어요. 10분 뒤에 다시 해 주세요.', self: '나에게는 친구 신청을 할 수 없어요.', no_user: '그런 친구 코드는 없어요.',
     not_friend: '친구가 된 뒤에 이야기할 수 있어요.', no_contact: '전화번호, 주소, 링크, 다른 앱 이야기는 보낼 수 없어요.',
-    slow: '조금 천천히 보내 주세요.', bad_txt: '1~200글자로 써 주세요.', bad_code: '코드가 비어 있어요.', too_big: '작품이 너무 커요. 400,000글자까지 올릴 수 있어요.',
+    slow: '조금 천천히 보내 주세요.', bad_txt: '1~200글자로 써 주세요.', bad_code: '코드가 비어 있어요.', too_big: '작품이 너무 커요. 600,000글자까지 올릴 수 있어요.',
     bad_link: '작품 주소를 다시 확인해 주세요.', bad_avatar: '다른 그림을 골라 주세요.'
   };
   function why(e) { return MSG[e && e.code] || '지금은 연결이 잘 안 돼요. 잠시 뒤에 다시 해 주세요.' }
@@ -82,6 +82,14 @@
       '<h3>' + esc(g.title) + '</h3><p>' + esc(g.nick) + ' · ' + esc(kindName(g.tpl)) + (g.listed === false ? ' · 친구 공개' : '') + '</p>' +
       '<div class="st"><span><i data-lucide="heart"></i>' + (g.likes | 0) + '</span><span><i data-lucide="play"></i>' + (g.plays | 0) + '</span><span><i data-lucide="shuffle"></i>' + (g.remixes | 0) + '</span></div></a>';
   }
+  // 민왕월드 게임 카드 (make/mw.js의 목록)
+  function mw(id) { return (window.MKW || []).filter(function (g) { return g.id === id })[0] || null }
+  function mwCard(g) {
+    var bg = g.th ? 'background:#222 url(../thumbs/' + g.id + '.webp) center/cover' : 'background:linear-gradient(160deg,#ff6a13,#ffb347)';
+    return '<a class="card" href="play.html?m=' + g.id + '"><div class="th" style="' + bg + '">' + (g.th ? '' : '<span>' + g.e + '</span>') +
+      '<span class="go"><i data-lucide="play"></i></span></div><h3>' + esc(g.t) + '</h3><p>민왕 · 민왕월드</p>' +
+      '<div class="st"><span>' + esc(g.g) + '</span>' + (g.copy ? '<span><i data-lucide="copy"></i>복사 가능</span>' : '') + '</div></a>';
+  }
   function playUrl(id) { return location.origin + location.pathname.replace(/[^/]*$/, '') + 'play.html?g=' + id }
   function qr(el, text) {
     try { var q = qrcode(0, 'M'); q.addData(text); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) } catch (e) { el.style.display = 'none' }
@@ -118,7 +126,7 @@
   }
   function frame(kind, data) {
     var f = document.createElement('iframe');
-    f.setAttribute('allow', 'fullscreen; gamepad'); f.setAttribute('allowfullscreen', ''); f.title = '작품 화면';
+    f.setAttribute('allow', 'fullscreen; gamepad'); f.title = '작품 화면';
     if (kind === 'js' || kind === 'html') {
       f.setAttribute('sandbox', 'allow-scripts allow-pointer-lock');
       f.srcdoc = kind === 'js' ? wrapJs(data) : wrapHtml(data);
@@ -151,5 +159,5 @@
     if (b) b.addEventListener('click', function () { theme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark') });
     icons();
   });
-  window.MK = { vid: vid, rpc: rpc, auth: auth, setSession: setSession, me: function () { return me }, KIND: KIND, kindName: kindName, known: known, frame: frame, pid: pid, openUrl: openUrl, why: why, isBad: isBad, esc: esc, icons: icons, toast: toast, ls: ls, copy: copy, card: card, playUrl: playUrl, qr: qr };
+  window.MK = { vid: vid, rpc: rpc, auth: auth, setSession: setSession, me: function () { return me }, KIND: KIND, kindName: kindName, known: known, frame: frame, pid: pid, openUrl: openUrl, mw: mw, mwCard: mwCard, why: why, isBad: isBad, esc: esc, icons: icons, toast: toast, ls: ls, copy: copy, card: card, playUrl: playUrl, qr: qr };
 })();
