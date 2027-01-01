@@ -27,7 +27,8 @@ thumbs/, hero/            썸네일·배경 원본
 mwt.js                    방문·플레이 통계, 좋아요
 api/t.js                  통계 수집 서버 함수
 admin.html                관리자(통계)
-supabase/*.sql            통계·기기·관리 함수 SQL
+supabase/*.sql            통계·기기·관리 함수 SQL · maker.sql 게임 공방
+make/                     민왕 게임 공방(게임 만들기 플랫폼) → 아래 설명
 .github/workflows/supabase-keepalive.yml
 ```
 
@@ -92,6 +93,18 @@ academy 별등불 아카데미(3D 마법 학교 어드벤처 1~7편, 단원 연�
 - `wip/rivals-devlobby` — 에너지 라이벌즈 개발자 모드·3D 로비·스킨(작업 중, 검증 전)
 - `claude/iux-kr-domains` — 도메인 변경, main에 반영된 것으로 보임
 - `claude/science-six-src` — 과학 게임 6종 원본(`science-six/`: kit, g1~g6, 빌드·시험 도구, 완성 파일). main에 합치지 않고 보관용
+
+## 민왕 게임 공방(/make) — 2026-12-31 추가 (시험판)
+- 주소: https://game.iux.kr/make/ · 초등학생이 틀을 골라 캐릭터·규칙을 바꾸고 버튼 한 번으로 공유하는 게임 만들기 플랫폼. 원페이지 목록·sitemap에는 아직 넣지 않음.
+- 파일: `make/index.html`(홈·틀 고르기·친구들이 만든 게임) · `make/edit.html`(만들기: 꾸미기·규칙·말로 고치기, 완성 → 주소·QR) · `make/play.html?g=<번호>`(플레이·좋아요·고쳐서 내 게임 만들기·신고) · `make/engine.js`(게임 엔진) · `make/mk.js`(저장·테마·알림) · `make/mk.css`(스포티파이풍 다크/화이트).
+- 게임 틀 3종: stack 탑 쌓기 · run 달리기 · catch 받아라!. 2D 캔버스(360×540), 그림은 그림 글자(이모지), 소리는 Web Audio. 터치·키보드(스페이스·방향키) 모두 됨.
+- 틀 추가: `engine.js`의 `TPL`(이름·설정 칸)과 `RULES`(reset·act·step·draw·hud·goalText)에 같은 이름으로 넣고, `supabase/maker.sql`의 tpl 검사(표·mk_publish)에 이름을 더한다. 설정 칸을 적으면 만들기 화면이 알아서 생긴다.
+- 설정값(cfg)은 언제나 `MKE.clean()`을 거친다(목록에 없는 그림·범위 밖 숫자는 기본값). 아이가 쓴 글은 제목(24자)·별명(10자)뿐이고, 나쁜 말은 화면과 DB(`mk_badwords`) 양쪽에서 거른다.
+- DB(iux-cloud): `mk_games`·`mk_likes`·`mk_reports`·`mk_wishes`·`mk_badwords`. 표는 직접 못 읽고 함수(`mk_publish`·`mk_get`·`mk_list`·`mk_play`·`mk_like`·`mk_report`·`mk_wish`)로만 드나든다. 서로 다른 기기 3곳이 신고하면 자동으로 가려진다. 하루 30개까지 올릴 수 있다. 기기 ID는 민왕게임월드와 같은 `mw_vid`.
+- 한 번 올린 게임은 고치지 못한다(주인 확인 수단이 없어서). 고치려면 '고쳐서 내 게임 만들기'로 새 게임을 만든다.
+- '말로 고치기'는 아직 AI에 연결하지 않았다. 아이가 쓴 요청을 `mk_wishes`에 모으기만 한다. 연결할 때는 Claude API 키를 Vercel 환경 변수에 두고 `api/` 서버 함수로 부르며, 기기별 하루 횟수를 서버에서 막는다. Anthropic의 미성년자 대상 서비스 지침(연령 확인·필터링·신고·AI임을 알리기)을 지킨다.
+- 다음에 할 것: 3D 틀(천공의 사냥꾼 계열), 그림 만들기(제미나이), 학부모 계정·결제, 원페이지에 들어가는 길 넣기.
+- 로그인·결제·댓글·채팅은 없다. 진짜 이름·연락처는 받지 않는다.
 
 ---
 
