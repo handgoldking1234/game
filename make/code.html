@@ -158,7 +158,7 @@
   ].join('\n');
 
   document.querySelectorAll('#kinds .tab').forEach(function (t) { t.classList.toggle('on', t.dataset.k === kind) });
-  $('title').value = '나의 ' + MK.KIND[kind].name + ' 작품';
+  $('title').value = '나의 ' + MK.KIND[kind].name + (/작품$/.test(MK.KIND[kind].name) ? '' : ' 작품');
   $('loginHint').innerHTML = me ? '' : '지금은 게스트 모드라 만들어 볼 수만 있어요. 올리려면 <a href="me.html?next=' + encodeURIComponent('code.html?k=' + kind) + '" style="text-decoration:underline">로그인</a>해 주세요.';
 
   function show(k, data) {
